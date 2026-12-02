@@ -68,7 +68,7 @@ function summaryMarkdown(m: Metrics, checks: { ok: boolean; text: string }[], co
       .filter(([, r]) => r.attempted > 0)
       .map(([c, r]) => `| ${c} ${r.name} | ${r.attempted} | ${r.cleared} | ${pctText(r.clearancePct)} |`),
     "",
-    `Events: ${cov.events} in feed, ${cov.inScope} completed in scope, ${cov.read} read, ${cov.noLink} no link, ${cov.errors} errors, ${cov.outOfScope} out of scope, ${cov.notCompleted} not completed (not counted).`,
+    `Events: ${cov.events} completed (${cov.notCompleted} not completed, left out), ${cov.inScope} in scope, ${cov.read} read, ${cov.noLink} no link, ${cov.errors} errors, ${cov.outOfScope} out of scope.`,
     "",
     "## Reconciliation",
     ...checks.map((c) => `- ${c.ok ? "PASS" : "FAIL"}: ${c.text}`),
@@ -80,27 +80,20 @@ function summaryMarkdown(m: Metrics, checks: { ok: boolean; text: string }[], co
 export async function runPipeline(opts: RunOptions = {}) {
   const log = opts.log ?? (() => {});
   const inScope = (e: AssessmentEvent) => competencyForDomain(e.domain) !== null;
-  // Only completed assessments count. Events that have not started yet (or are in progress) are
-  // recorded as "Not completed" and their results sheets are not read.
+  // Only completed assessments are read, counted and shown in the data coverage. Events that have not
+  // started (or are in progress) are left out entirely.
   const completed = (e: AssessmentEvent) => norm(e.assessmentStatus) === ASSESSMENT_COMPLETED;
   const counted = (e: AssessmentEvent) => inScope(e) && completed(e);
-
   const events = await fetchEvents(log, opts.deadline);
-  await ensureResults(events, counted, { refresh: !!opts.refresh, deadline: opts.deadline }, log);
+  const done = events.filter(completed);
+
+  await ensureResults(done, counted, { refresh: !!opts.refresh, deadline: opts.deadline }, log);
 
   const stats: CleanStats = { blankCandidateRowsDropped: 0, duplicateRowsDropped: 0 };
   const pairs: { event: AssessmentEvent; rows: Row[] | null }[] = [];
   const eventRows: EventRow[] = [];
-  for (const e of events) {
+  for (const e of done) {
     const comp = competencyForDomain(e.domain);
-    if (comp && !completed(e)) {
-      eventRows.push({
-        event_idx: e.idx, competency: comp, domain: String(e.domain ?? "").trim(), mode: String(e.modeOfAssessment ?? "").trim(),
-        assessment_no: e.assessmentNumber ? String(e.assessmentNumber) : null, results_link: e.resultsLink ?? null,
-        status: "Not completed", tab_rule: null, subsheet_names: null, rows_read: null, error: null,
-      });
-      continue;
-    }
     const cached = e.resultsLink && counted(e) ? await loadCachedResult(e.resultsLink) : null;
     const rows = cached && "rows" in cached ? cleanRows(cached.rows, stats) : null;
     pairs.push({ event: e, rows });
@@ -145,9 +138,9 @@ export async function runPipeline(opts: RunOptions = {}) {
   const checks = reconcile(metrics);
 
   const cov = {
-    events: events.length,
-    inScope: eventRows.filter((e) => e.competency && e.status !== "Not completed").length,
-    notCompleted: eventRows.filter((e) => e.status === "Not completed").length,
+    events: done.length,
+    inScope: eventRows.filter((e) => e.competency).length,
+    notCompleted: events.length - done.length,
     read: eventRows.filter((e) => e.status === "Read").length,
     noLink: eventRows.filter((e) => e.status === "No link").length,
     errors: eventRows.filter((e) => e.status === "Error").length,
