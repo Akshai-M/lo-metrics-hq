@@ -64,7 +64,8 @@ export function Hero({ tab: key, runAt, controls }: { tab: Tab; runAt?: string; 
         {runAt && (
           <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
             <CalendarDays className="size-4" />
-            Latest run · {new Date(runAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}
+            Latest run ·{" "}
+            {new Date(runAt).toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}
           </span>
         )}
         {controls}
