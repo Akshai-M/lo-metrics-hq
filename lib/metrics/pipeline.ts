@@ -8,6 +8,7 @@ import {
   buildAttempts,
   cleanRows,
   competencyForDomain,
+  norm,
   periodMatrix,
   reconcile,
   studentTable,
@@ -20,6 +21,9 @@ import { COMPETENCIES, type CompetencyId } from "./config";
 import { cacheGet, persistRun, type EventRow } from "./store";
 import { loadTr } from "./tr";
 
+
+/** Assessment Status value that counts as a finished assessment (compared after norm(): trimmed, lowercased). */
+const ASSESSMENT_COMPLETED = "completed";
 
 /** user_id -> YOG, from the database (loaded with `bun run yog "<file.csv>"`). */
 async function loadYog(): Promise<Map<string, string>> {
@@ -64,7 +68,7 @@ function summaryMarkdown(m: Metrics, checks: { ok: boolean; text: string }[], co
       .filter(([, r]) => r.attempted > 0)
       .map(([c, r]) => `| ${c} ${r.name} | ${r.attempted} | ${r.cleared} | ${pctText(r.clearancePct)} |`),
     "",
-    `Events: ${cov.events} in feed, ${cov.inScope} in scope, ${cov.read} read, ${cov.noLink} no link, ${cov.errors} errors, ${cov.outOfScope} out of scope.`,
+    `Events: ${cov.events} in feed, ${cov.inScope} completed in scope, ${cov.read} read, ${cov.noLink} no link, ${cov.errors} errors, ${cov.outOfScope} out of scope, ${cov.notCompleted} not completed (not counted).`,
     "",
     "## Reconciliation",
     ...checks.map((c) => `- ${c.ok ? "PASS" : "FAIL"}: ${c.text}`),
@@ -76,18 +80,30 @@ function summaryMarkdown(m: Metrics, checks: { ok: boolean; text: string }[], co
 export async function runPipeline(opts: RunOptions = {}) {
   const log = opts.log ?? (() => {});
   const inScope = (e: AssessmentEvent) => competencyForDomain(e.domain) !== null;
+  // Only completed assessments count. Events that have not started yet (or are in progress) are
+  // recorded as "Not completed" and their results sheets are not read.
+  const completed = (e: AssessmentEvent) => norm(e.assessmentStatus) === ASSESSMENT_COMPLETED;
+  const counted = (e: AssessmentEvent) => inScope(e) && completed(e);
 
   const events = await fetchEvents(log, opts.deadline);
-  await ensureResults(events, inScope, { refresh: !!opts.refresh, deadline: opts.deadline }, log);
+  await ensureResults(events, counted, { refresh: !!opts.refresh, deadline: opts.deadline }, log);
 
   const stats: CleanStats = { blankCandidateRowsDropped: 0, duplicateRowsDropped: 0 };
   const pairs: { event: AssessmentEvent; rows: Row[] | null }[] = [];
   const eventRows: EventRow[] = [];
   for (const e of events) {
-    const cached = e.resultsLink && inScope(e) ? await loadCachedResult(e.resultsLink) : null;
+    const comp = competencyForDomain(e.domain);
+    if (comp && !completed(e)) {
+      eventRows.push({
+        event_idx: e.idx, competency: comp, domain: String(e.domain ?? "").trim(), mode: String(e.modeOfAssessment ?? "").trim(),
+        assessment_no: e.assessmentNumber ? String(e.assessmentNumber) : null, results_link: e.resultsLink ?? null,
+        status: "Not completed", tab_rule: null, subsheet_names: null, rows_read: null, error: null,
+      });
+      continue;
+    }
+    const cached = e.resultsLink && counted(e) ? await loadCachedResult(e.resultsLink) : null;
     const rows = cached && "rows" in cached ? cleanRows(cached.rows, stats) : null;
     pairs.push({ event: e, rows });
-    const comp = competencyForDomain(e.domain);
     const status: EventRow["status"] = !comp ? "Out of scope" : !e.resultsLink ? "No link" : rows ? "Read" : "Error";
     eventRows.push({
       event_idx: e.idx,
@@ -130,7 +146,8 @@ export async function runPipeline(opts: RunOptions = {}) {
 
   const cov = {
     events: events.length,
-    inScope: eventRows.filter((e) => e.competency).length,
+    inScope: eventRows.filter((e) => e.competency && e.status !== "Not completed").length,
+    notCompleted: eventRows.filter((e) => e.status === "Not completed").length,
     read: eventRows.filter((e) => e.status === "Read").length,
     noLink: eventRows.filter((e) => e.status === "No link").length,
     errors: eventRows.filter((e) => e.status === "Error").length,

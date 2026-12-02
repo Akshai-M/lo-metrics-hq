@@ -127,7 +127,7 @@ export type EventRow = {
   mode: string;
   assessment_no: string | null;
   results_link: string | null;
-  status: "Read" | "No link" | "Error" | "Out of scope";
+  status: "Read" | "No link" | "Error" | "Out of scope" | "Not completed";
   tab_rule: string | null;
   subsheet_names: string | null;
   rows_read: number | null;
