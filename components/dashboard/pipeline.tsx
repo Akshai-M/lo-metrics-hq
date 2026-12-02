@@ -41,7 +41,21 @@ export function GrowthTag({ g }: { g: Growth }) {
   );
 }
 
-function HeadlineCard({ label, g, note, icon: Icon, chip }: { label: string; g: Growth; note: string; icon: LucideIcon; chip: keyof typeof CHIP }) {
+function HeadlineCard({
+  label,
+  g,
+  across,
+  note,
+  icon: Icon,
+  chip,
+}: {
+  label: string;
+  g: Growth;
+  across: number;
+  note: string;
+  icon: LucideIcon;
+  chip: keyof typeof CHIP;
+}) {
   return (
     <div className="flex flex-col gap-3 bg-card p-5">
       <div className="flex items-start justify-between gap-2">
@@ -50,7 +64,12 @@ function HeadlineCard({ label, g, note, icon: Icon, chip }: { label: string; g: 
           <Icon className="size-4" />
         </span>
       </div>
-      <div className="font-serif text-3xl tabular-nums sm:text-4xl">{g.value.toLocaleString()}</div>
+      <div>
+        <div className="font-serif text-3xl tabular-nums sm:text-4xl">{g.value.toLocaleString()}</div>
+        <div className="text-xs text-muted-foreground tabular-nums">
+          {across.toLocaleString()} summed across competencies (repeats counted in each)
+        </div>
+      </div>
       <div className="flex flex-wrap items-center gap-2">
         <GrowthTag g={g} />
         <span className="text-xs text-muted-foreground">
@@ -64,6 +83,7 @@ function HeadlineCard({ label, g, note, icon: Icon, chip }: { label: string; g: 
 
 export function PipelineHeadline({ ov, online }: { ov: Pick<Overview, "funnel" | "pipeline">; online: boolean }) {
   const p = ov.pipeline;
+  const sum = (k: "offlineCleared" | "trCleared" | "pool" | "placed") => p.byCompetency.reduce((s, c) => s + c[k], 0);
   return (
     <Card className="gap-0 overflow-hidden rounded-lg py-0">
       <CardHeader className="border-b py-5">
@@ -75,12 +95,34 @@ export function PipelineHeadline({ ov, online }: { ov: Pick<Overview, "funnel" |
         </CardDescription>
       </CardHeader>
       <div className="grid grid-cols-1 gap-px bg-border sm:grid-cols-2 xl:grid-cols-4">
-        <HeadlineCard label="Offline cleared" g={p.offlineCleared} note="Students who cleared offline" icon={BadgeCheck} chip="green" />
-        <HeadlineCard label="TR cleared" g={p.trCleared} note="Students who cleared the TR interview" icon={Gavel} chip="blue" />
-        <HeadlineCard label="Assessed pool" g={p.pool} note="Cleared TR, so in the placement pool" icon={Users} chip="amber" />
+        <HeadlineCard
+          label="Offline cleared"
+          g={p.offlineCleared}
+          across={sum("offlineCleared")}
+          note="Students who cleared offline"
+          icon={BadgeCheck}
+          chip="green"
+        />
+        <HeadlineCard
+          label="TR cleared"
+          g={p.trCleared}
+          across={sum("trCleared")}
+          note="Students who cleared the TR interview"
+          icon={Gavel}
+          chip="blue"
+        />
+        <HeadlineCard
+          label="Assessed pool"
+          g={p.pool}
+          across={sum("pool")}
+          note="Cleared TR, so in the placement pool"
+          icon={Users}
+          chip="amber"
+        />
         <HeadlineCard
           label="Placed"
           g={p.placed}
+          across={sum("placed")}
           note={`${fmtPct(p.placedFromPool)} of the assessed pool, placed on or after pool entry`}
           icon={Briefcase}
           chip="green"
@@ -122,12 +164,6 @@ function FlowSteps({ ov, online }: { ov: Pick<Overview, "funnel" | "pipeline">; 
   );
 }
 
-const TIER_CHIP: Record<string, string> = {
-  "Strong Hire": "bg-chip-green text-primary",
-  "Medium Hire": "bg-chip-blue text-online-text",
-  "Low Hire": "bg-chip-amber text-offline-text",
-  Reject: "bg-destructive/10 text-destructive",
-};
 const SHORT_LABEL: Record<string, string> = { "Below L2": "< L2", "Below L1": "< L1" };
 const COMP_COLORS = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)", "var(--chart-5)"];
 
@@ -137,8 +173,8 @@ const COMP_COLORS = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(
  */
 export function TiersCard({ t }: { t: Overview["tiers"] }) {
   const sections = [
-    { title: "Level", order: t.levelOrder, pick: (c: { levels: number[] }) => c.levels, total: t.levels, under: true },
-    { title: "Verdict band", order: t.verdictOrder, pick: (c: { verdicts: number[] }) => c.verdicts, total: t.verdicts, under: false },
+    { title: "Level", order: t.levelOrder, pick: (c: { levels: number[] }) => c.levels, under: true },
+    { title: "Verdict band", order: t.verdictOrder, pick: (c: { verdicts: number[] }) => c.verdicts, under: false },
   ];
   return (
     <Card className="gap-0 overflow-hidden rounded-lg py-0">
@@ -146,12 +182,13 @@ export function TiersCard({ t }: { t: Overview["tiers"] }) {
         <div className="eyebrow">TR outcomes</div>
         <CardTitle className="font-serif text-2xl font-normal">Levels and verdict bands</CardTitle>
         <CardDescription>
-          Distinct students, each counted at their latest TR interview. Below L1 and Below L2 are under consideration. The total is distinct
-          students, so it is not the sum of the competency rows.
+          Each student is counted at their latest TR interview, per competency. Below L1 and Below L2 are under consideration.
         </CardDescription>
       </CardHeader>
       {sections.map((sec) => {
-        const cols = sec.order.map((label, i) => ({ label, i })).filter((c) => sec.total[c.i] > 0);
+        const cols = sec.order
+          .map((label, i) => ({ label, i }))
+          .filter((c) => t.byCompetency.some((r) => sec.pick(r)[c.i] > 0));
         const series = t.byCompetency.filter((r) => r.attempted > 0);
         const data = cols.map((c) => ({
           label: SHORT_LABEL[c.label] ?? c.label,
@@ -167,16 +204,6 @@ export function TiersCard({ t }: { t: Overview["tiers"] }) {
               {sec.under && (
                 <span className="rounded bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">Below L1 and Below L2: under consideration</span>
               )}
-            </div>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-7">
-              {cols.map((c) => (
-                <div key={c.label} className="flex flex-col gap-1 rounded-md border bg-card p-3">
-                  <span className={cn("w-fit rounded px-1.5 py-0.5 text-xs", TIER_CHIP[c.label] ?? "bg-muted text-muted-foreground")}>
-                    {SHORT_LABEL[c.label] ?? c.label}
-                  </span>
-                  <span className="font-serif text-2xl tabular-nums">{sec.total[c.i].toLocaleString()}</span>
-                </div>
-              ))}
             </div>
             <ChartContainer config={cfg} className="aspect-auto h-[240px] w-full">
               <BarChart data={data} margin={{ top: 8, right: 4, left: 0, bottom: 0 }} barCategoryGap="25%">
@@ -278,8 +305,8 @@ export function CompetencyPipeline({ ov }: { ov: Pick<Overview, "pipeline"> }) {
         <div className="eyebrow">By competency</div>
         <CardTitle className="font-serif text-2xl font-normal">Each competency through the pipeline</CardTitle>
         <CardDescription>
-          A student who clears two competencies appears in both rows. The overlap row takes those repeats out, so the rows add up to the
-          total of distinct students. Placed % = placed ÷ assessed pool in that competency.
+          A student who clears two competencies appears in both rows. The repeats row takes those out, so the rows add up to the distinct
+          total. Placed % = placed ÷ assessed pool in that competency.
         </CardDescription>
       </CardHeader>
       <div className="overflow-x-auto">
