@@ -15,17 +15,13 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Hero, Kpi } from "./ui";
+import { Hero, Kpi, fmtDay, fmtWhen } from "./ui";
 import { CompetencyPipeline, PipelineChart, PipelineHeadline, TiersCard } from "./pipeline";
 
 const STAGE_NAME = { offline: "Offline", tr: "TR", both: "Offline and TR" } as const;
 const SPLIT_SHORT: Record<string, string> = { C1: "DSA", C2: "FE", C4: "BE", C3: "SE", C7: "Gen AI" };
 
 const fmtPct = (v: number | null, d = 1) => (v === null ? "n/a" : `${v.toFixed(d)}%`);
-const fmtWhen = (iso: string) =>
-  new Date(iso).toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" });
-const fmtDay = (d: string | null) =>
-  d ? new Date(`${d}T00:00:00Z`).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : "n/a";
 
 export function OverviewView({ d, onTab }: { d: Dashboard; onTab: (t: Tab) => void }) {
   const ov = d.overview;
@@ -433,7 +429,7 @@ export function HealthView({ d }: { d: Dashboard }) {
           <Kpi
             label="Latest run"
             value={run.runId.slice(0, 8)}
-            sub={`${new Date(run.runAt).toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })} · ${run.runId}`}
+            sub={`${fmtWhen(run.runAt)} · ${run.runId}`}
             icon={Database}
             chip="green"
           />

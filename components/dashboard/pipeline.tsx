@@ -1,8 +1,8 @@
 "use client";
 
-import { ArrowRight, BadgeCheck, Briefcase, Gavel, Minus, TrendingDown, TrendingUp, Users, type LucideIcon } from "lucide-react";
+import { BadgeCheck, Briefcase, Gavel, Minus, TrendingDown, TrendingUp, Users, type LucideIcon } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
-import type { Growth, Overview } from "@/lib/api";
+import type { Growth, Overview, PipelineCompetency } from "@/lib/api";
 import { COMPETENCIES } from "@/lib/shared";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
@@ -41,7 +41,21 @@ export function GrowthTag({ g }: { g: Growth }) {
   );
 }
 
-function HeadlineCard({ label, g, note, icon: Icon, chip }: { label: string; g: Growth; note: string; icon: LucideIcon; chip: keyof typeof CHIP }) {
+function HeadlineCard({
+  label,
+  g,
+  across,
+  note,
+  icon: Icon,
+  chip,
+}: {
+  label: string;
+  g: Growth;
+  across: number;
+  note: string;
+  icon: LucideIcon;
+  chip: keyof typeof CHIP;
+}) {
   return (
     <div className="flex flex-col gap-3 bg-card p-5">
       <div className="flex items-start justify-between gap-2">
@@ -50,7 +64,12 @@ function HeadlineCard({ label, g, note, icon: Icon, chip }: { label: string; g: 
           <Icon className="size-4" />
         </span>
       </div>
-      <div className="font-serif text-3xl tabular-nums sm:text-4xl">{g.value.toLocaleString()}</div>
+      <div>
+        <div className="font-serif text-3xl tabular-nums sm:text-4xl">{g.value.toLocaleString()}</div>
+        <div className="text-xs text-muted-foreground tabular-nums">
+          {across.toLocaleString()} summed across competencies (repeats counted in each)
+        </div>
+      </div>
       <div className="flex flex-wrap items-center gap-2">
         <GrowthTag g={g} />
         <span className="text-xs text-muted-foreground">
@@ -64,6 +83,7 @@ function HeadlineCard({ label, g, note, icon: Icon, chip }: { label: string; g: 
 
 export function PipelineHeadline({ ov, online }: { ov: Pick<Overview, "funnel" | "pipeline">; online: boolean }) {
   const p = ov.pipeline;
+  const sum = (k: "offlineCleared" | "trCleared" | "pool" | "placed") => p.byCompetency.reduce((s, c) => s + c[k], 0);
   return (
     <Card className="gap-0 overflow-hidden rounded-lg py-0">
       <CardHeader className="border-b py-5">
@@ -75,12 +95,34 @@ export function PipelineHeadline({ ov, online }: { ov: Pick<Overview, "funnel" |
         </CardDescription>
       </CardHeader>
       <div className="grid grid-cols-1 gap-px bg-border sm:grid-cols-2 xl:grid-cols-4">
-        <HeadlineCard label="Offline cleared" g={p.offlineCleared} note="Students who cleared offline" icon={BadgeCheck} chip="green" />
-        <HeadlineCard label="TR cleared" g={p.trCleared} note="Students who cleared the TR interview" icon={Gavel} chip="blue" />
-        <HeadlineCard label="Assessed pool" g={p.pool} note="Cleared TR, so in the placement pool" icon={Users} chip="amber" />
+        <HeadlineCard
+          label="Offline cleared"
+          g={p.offlineCleared}
+          across={sum("offlineCleared")}
+          note="Students who cleared offline"
+          icon={BadgeCheck}
+          chip="green"
+        />
+        <HeadlineCard
+          label="TR cleared"
+          g={p.trCleared}
+          across={sum("trCleared")}
+          note="Students who cleared the TR interview"
+          icon={Gavel}
+          chip="blue"
+        />
+        <HeadlineCard
+          label="Assessed pool"
+          g={p.pool}
+          across={sum("pool")}
+          note="Cleared TR, so in the placement pool"
+          icon={Users}
+          chip="amber"
+        />
         <HeadlineCard
           label="Placed"
           g={p.placed}
+          across={sum("placed")}
           note={`${fmtPct(p.placedFromPool)} of the assessed pool, placed on or after pool entry`}
           icon={Briefcase}
           chip="green"
@@ -100,17 +142,23 @@ function FlowSteps({ ov, online }: { ov: Pick<Overview, "funnel" | "pipeline">; 
   const all = [
     { label: "Online → Offline", pct: off?.pct ?? null, num: off?.num, den: off?.den, hint: "of students who cleared Online, attempted Offline", online: true },
     { label: "Offline → TR", pct: tr?.pct ?? null, num: tr?.num, den: tr?.den, hint: "of students who cleared Offline, attempted TR", online: false },
-    { label: "TR → Assessed Pool", pct: p.poolFromTrSitting, num: p.pool.value, den: p.trSitting, hint: "of students who sat TR, cleared it", online: false },
+    {
+      label: "TR → Assessed Pool",
+      pct: tr && tr.den ? Math.round((1000 * p.pool.value) / tr.num) / 10 : null,
+      num: p.pool.value,
+      den: tr?.num,
+      hint: "of students who attempted TR after offline, cleared it",
+      online: false,
+    },
     { label: "Assessed Pool → Placed", pct: p.placedFromPool, num: p.placed.value, den: p.pool.value, hint: "of the assessed pool, placed after entry", online: false },
   ];
   const steps = all.filter((s) => !s.online || online);
   return (
     <div className={cn("grid grid-cols-1 gap-px border-t bg-border sm:grid-cols-2", steps.length === 4 ? "xl:grid-cols-4" : "xl:grid-cols-3")}>
-      {steps.map((s, i) => (
+      {steps.map((s) => (
         <div key={s.label} className="relative flex flex-col gap-2 bg-card p-5">
           <span className="flex items-center gap-2 text-sm text-muted-foreground">
             {s.label}
-            {i < steps.length - 1 && <ArrowRight className="hidden size-3.5 xl:inline" />}
           </span>
           <div className="font-serif text-3xl tabular-nums">{fmtPct(s.pct)}</div>
           <div className="text-xs text-muted-foreground">
@@ -122,12 +170,6 @@ function FlowSteps({ ov, online }: { ov: Pick<Overview, "funnel" | "pipeline">; 
   );
 }
 
-const TIER_CHIP: Record<string, string> = {
-  "Strong Hire": "bg-chip-green text-primary",
-  "Medium Hire": "bg-chip-blue text-online-text",
-  "Low Hire": "bg-chip-amber text-offline-text",
-  Reject: "bg-destructive/10 text-destructive",
-};
 const SHORT_LABEL: Record<string, string> = { "Below L2": "< L2", "Below L1": "< L1" };
 const COMP_COLORS = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)", "var(--chart-5)"];
 
@@ -146,12 +188,13 @@ export function TiersCard({ t }: { t: Overview["tiers"] }) {
         <div className="eyebrow">TR outcomes</div>
         <CardTitle className="font-serif text-2xl font-normal">Levels and verdict bands</CardTitle>
         <CardDescription>
-          Distinct students, each counted at their latest TR interview. Below L1 and Below L2 are under consideration. The total is distinct
-          students, so it is not the sum of the competency rows.
+          Only students who cleared TR, each counted at their latest cleared interview. Below L1 and Below L2 are under consideration.
         </CardDescription>
       </CardHeader>
       {sections.map((sec) => {
-        const cols = sec.order.map((label, i) => ({ label, i })).filter((c) => sec.total[c.i] > 0);
+        const cols = sec.order
+          .map((label, i) => ({ label, i }))
+          .filter((c) => t.byCompetency.some((r) => sec.pick(r)[c.i] > 0));
         const series = t.byCompetency.filter((r) => r.attempted > 0);
         const data = cols.map((c) => ({
           label: SHORT_LABEL[c.label] ?? c.label,
@@ -167,16 +210,6 @@ export function TiersCard({ t }: { t: Overview["tiers"] }) {
               {sec.under && (
                 <span className="rounded bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">Below L1 and Below L2: under consideration</span>
               )}
-            </div>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-7">
-              {cols.map((c) => (
-                <div key={c.label} className="flex flex-col gap-1 rounded-md border bg-card p-3">
-                  <span className={cn("w-fit rounded px-1.5 py-0.5 text-xs", TIER_CHIP[c.label] ?? "bg-muted text-muted-foreground")}>
-                    {SHORT_LABEL[c.label] ?? c.label}
-                  </span>
-                  <span className="font-serif text-2xl tabular-nums">{sec.total[c.i].toLocaleString()}</span>
-                </div>
-              ))}
             </div>
             <ChartContainer config={cfg} className="aspect-auto h-[240px] w-full">
               <BarChart data={data} margin={{ top: 8, right: 4, left: 0, bottom: 0 }} barCategoryGap="25%">
@@ -211,11 +244,22 @@ export function TiersCard({ t }: { t: Overview["tiers"] }) {
                       </TableCell>
                       {cols.map((c) => (
                         <TableCell key={c.label} className={cn(num, "px-3")}>
-                          {sec.pick(row)[c.i].toLocaleString()}
+                          {sec.pick(row)[c.i].toLocaleString("en-US")}
                         </TableCell>
                       ))}
                     </TableRow>
                   ))}
+                  <TableRow className="font-semibold">
+                    <TableCell className="sticky left-0 z-10 bg-card px-4 sm:px-5">Total distinct students</TableCell>
+                    {cols.map((c) => (
+                      <TableCell key={c.label} className={cn(num, "px-3")}>
+                        {sec.total[c.i].toLocaleString("en-US")}{" "}
+                        <span className="font-normal text-muted-foreground">
+                          ({t.byCompetency.reduce((s, r) => s + sec.pick(r)[c.i], 0).toLocaleString("en-US")})
+                        </span>
+                      </TableCell>
+                    ))}
+                  </TableRow>
                 </TableBody>
               </Table>
             </div>
@@ -269,6 +313,9 @@ export function PipelineChart({ ov }: { ov: Pick<Overview, "pipeline"> }) {
 }
 
 const num = "text-right tabular-nums";
+const minus = (n: number) => (n ? `−${n.toLocaleString()}` : "0");
+const sumOf = (rows: PipelineCompetency[], k: keyof Omit<PipelineCompetency, "competency" | "placedPct">) =>
+  rows.reduce((s, c) => s + c[k], 0);
 
 export function CompetencyPipeline({ ov }: { ov: Pick<Overview, "pipeline"> }) {
   const p = ov.pipeline;
@@ -278,8 +325,8 @@ export function CompetencyPipeline({ ov }: { ov: Pick<Overview, "pipeline"> }) {
         <div className="eyebrow">By competency</div>
         <CardTitle className="font-serif text-2xl font-normal">Each competency through the pipeline</CardTitle>
         <CardDescription>
-          A student who clears two competencies appears in both rows. The overlap row takes those repeats out, so the rows add up to the
-          total of distinct students. Placed % = placed ÷ assessed pool in that competency.
+          A student who clears two competencies appears in both rows. The repeats row takes those out, so the rows add up to the distinct
+          total. Placed % = placed ÷ assessed pool in that competency.
         </CardDescription>
       </CardHeader>
       <div className="overflow-x-auto">
@@ -309,20 +356,35 @@ export function CompetencyPipeline({ ov }: { ov: Pick<Overview, "pipeline"> }) {
             ))}
             <TableRow className="text-muted-foreground">
               <TableCell>Repeats: students already counted in another competency</TableCell>
-              <TableCell className={num}>−{p.overlap.offlineCleared.toLocaleString()}</TableCell>
-              <TableCell className={num}>−{p.overlap.trCleared.toLocaleString()}</TableCell>
-              <TableCell className={num}>−{p.overlap.trSitting.toLocaleString()}</TableCell>
-              <TableCell className={num}>−{p.overlap.pool.toLocaleString()}</TableCell>
-              <TableCell className={num}>−{p.overlap.placed.toLocaleString()}</TableCell>
+              <TableCell className={num}>{minus(p.overlap.offlineCleared)}</TableCell>
+              <TableCell className={num}>{minus(p.overlap.trCleared)}</TableCell>
+              <TableCell className={num}>{minus(p.overlap.trSitting)}</TableCell>
+              <TableCell className={num}>{minus(p.overlap.pool)}</TableCell>
+              <TableCell className={num}>{minus(p.overlap.placed)}</TableCell>
               <TableCell />
             </TableRow>
             <TableRow className="font-semibold">
-              <TableCell>Total (distinct students)</TableCell>
-              <TableCell className={num}>{p.offlineCleared.value.toLocaleString()}</TableCell>
-              <TableCell className={num}>{p.trCleared.value.toLocaleString()}</TableCell>
-              <TableCell className={num}>{p.trSitting.toLocaleString()}</TableCell>
-              <TableCell className={num}>{p.pool.value.toLocaleString()}</TableCell>
-              <TableCell className={num}>{p.placed.value.toLocaleString()}</TableCell>
+              <TableCell>Total distinct students</TableCell>
+              <TableCell className={num}>
+                {p.offlineCleared.value.toLocaleString()}{" "}
+                <span className="font-normal text-muted-foreground">({sumOf(p.byCompetency, "offlineCleared").toLocaleString()})</span>
+              </TableCell>
+              <TableCell className={num}>
+                {p.trCleared.value.toLocaleString()}{" "}
+                <span className="font-normal text-muted-foreground">({sumOf(p.byCompetency, "trCleared").toLocaleString()})</span>
+              </TableCell>
+              <TableCell className={num}>
+                {p.trSitting.toLocaleString()}{" "}
+                <span className="font-normal text-muted-foreground">({sumOf(p.byCompetency, "trSitting").toLocaleString()})</span>
+              </TableCell>
+              <TableCell className={num}>
+                {p.pool.value.toLocaleString()}{" "}
+                <span className="font-normal text-muted-foreground">({sumOf(p.byCompetency, "pool").toLocaleString()})</span>
+              </TableCell>
+              <TableCell className={num}>
+                {p.placed.value.toLocaleString()}{" "}
+                <span className="font-normal text-muted-foreground">({sumOf(p.byCompetency, "placed").toLocaleString()})</span>
+              </TableCell>
               <TableCell className={num}>{fmtPct(p.placedFromPool)}</TableCell>
             </TableRow>
           </TableBody>

@@ -47,6 +47,26 @@ export function Kpi({ label, value, sub, icon: Icon, chip }: { label: string; va
   );
 }
 
+// Fixed formats, not the browser's locale: server and browser must render the same text (no hydration mismatch).
+const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const IST_MS = 330 * 60_000;
+
+/** "2 Dec 2026, 04:14 pm" in India time. */
+export function fmtWhen(iso: string) {
+  const d = new Date(new Date(iso).getTime() + IST_MS);
+  const h = d.getUTCHours();
+  const hh = String(h % 12 || 12).padStart(2, "0");
+  const mm = String(d.getUTCMinutes()).padStart(2, "0");
+  return `${d.getUTCDate()} ${MON[d.getUTCMonth()]} ${d.getUTCFullYear()}, ${hh}:${mm} ${h < 12 ? "am" : "pm"}`;
+}
+
+/** "2 Dec 2026" from a YYYY-MM-DD day. */
+export function fmtDay(day: string | null) {
+  if (!day) return "n/a";
+  const [y, m, d] = day.split("-").map(Number);
+  return `${d} ${MON[m - 1]} ${y}`;
+}
+
 export function Hero({ tab: key, runAt, controls }: { tab: Tab; runAt?: string; controls?: React.ReactNode }) {
   const idx = TABS.findIndex((t) => t.key === key);
   const tab = TABS[idx];
@@ -64,7 +84,7 @@ export function Hero({ tab: key, runAt, controls }: { tab: Tab; runAt?: string; 
         {runAt && (
           <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
             <CalendarDays className="size-4" />
-            Latest run · {new Date(runAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}
+            Latest run · {fmtWhen(runAt)}
           </span>
         )}
         {controls}
