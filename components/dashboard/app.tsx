@@ -12,7 +12,7 @@ import { Separator } from "@/components/ui/separator";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { Spinner } from "@/components/ui/spinner";
 import { Hero } from "./ui";
-import { CompetencyView, HealthView, OutcomesView, OverviewView, ReattemptsView, SplitsView, StudentsView, YogView } from "./views";
+import { HealthView, OverviewView, ReattemptsView, SplitsView, StudentsView, YogView } from "./views";
 
 const STORE = "lo-dashboard"; // tab + applied filters for this browser tab (survives a reload)
 const MAX_CACHED = 40;
@@ -168,12 +168,8 @@ function View({ tab, d, onTab }: { tab: Tab; d: Dashboard; onTab: (t: Tab) => vo
       return <SplitsView d={d} />;
     case "yog":
       return <YogView d={d} />;
-    case "competency":
-      return <CompetencyView d={d} />;
     case "reattempts":
       return <ReattemptsView d={d} />;
-    case "outcomes":
-      return <OutcomesView d={d} />;
     case "students":
       return <StudentsView d={d} />;
     case "health":
