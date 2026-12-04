@@ -188,7 +188,7 @@ export function TiersCard({ t }: { t: Overview["tiers"] }) {
         <div className="eyebrow">TR outcomes</div>
         <CardTitle className="font-serif text-2xl font-normal">Levels and verdict bands</CardTitle>
         <CardDescription>
-          Each student is counted at their latest TR interview, per competency. Below L1 and Below L2 are under consideration.
+          Only students who cleared TR, each counted at their latest cleared interview. Below L1 and Below L2 are under consideration.
         </CardDescription>
       </CardHeader>
       {sections.map((sec) => {

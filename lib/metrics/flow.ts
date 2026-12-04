@@ -156,7 +156,10 @@ export type Tiers = {
   byCompetency: TierRow[];
 };
 
-/** Level and verdict band of each student's latest TR interview (overall and per competency). */
+/**
+ * Level and verdict band of each student who cleared TR, at their latest cleared TR interview
+ * (overall and per competency). Overall total = TR cleared students.
+ */
 export function tiers(rows: Row[], comps: string[]): Tiers {
   const latest = (list: Row[], key: (r: Row) => string) => {
     const m = new Map<string, Row>();
@@ -178,7 +181,7 @@ export function tiers(rows: Row[], comps: string[]): Tiers {
     }
     return { competency: "", attempted: list.length, levels, verdicts };
   };
-  const tr = rows.filter((r) => r.mode === "TR");
+  const tr = rows.filter((r) => r.mode === "TR" && r.qualified);
   const overall = count(latest(tr, (r) => r.candidateId));
   return {
     attempted: overall.attempted,
