@@ -2,7 +2,7 @@
 
 import { BadgeCheck, Briefcase, Gavel, Minus, TrendingDown, TrendingUp, Users, type LucideIcon } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
-import type { Growth, Overview } from "@/lib/api";
+import type { Growth, Overview, PipelineCompetency } from "@/lib/api";
 import { COMPETENCIES } from "@/lib/shared";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
@@ -302,6 +302,9 @@ export function PipelineChart({ ov }: { ov: Pick<Overview, "pipeline"> }) {
 }
 
 const num = "text-right tabular-nums";
+const minus = (n: number) => (n ? `−${n.toLocaleString()}` : "0");
+const sumOf = (rows: PipelineCompetency[], k: keyof Omit<PipelineCompetency, "competency" | "placedPct">) =>
+  rows.reduce((s, c) => s + c[k], 0);
 
 export function CompetencyPipeline({ ov }: { ov: Pick<Overview, "pipeline"> }) {
   const p = ov.pipeline;
@@ -342,20 +345,35 @@ export function CompetencyPipeline({ ov }: { ov: Pick<Overview, "pipeline"> }) {
             ))}
             <TableRow className="text-muted-foreground">
               <TableCell>Repeats: students already counted in another competency</TableCell>
-              <TableCell className={num}>−{p.overlap.offlineCleared.toLocaleString()}</TableCell>
-              <TableCell className={num}>−{p.overlap.trCleared.toLocaleString()}</TableCell>
-              <TableCell className={num}>−{p.overlap.trSitting.toLocaleString()}</TableCell>
-              <TableCell className={num}>−{p.overlap.pool.toLocaleString()}</TableCell>
-              <TableCell className={num}>−{p.overlap.placed.toLocaleString()}</TableCell>
+              <TableCell className={num}>{minus(p.overlap.offlineCleared)}</TableCell>
+              <TableCell className={num}>{minus(p.overlap.trCleared)}</TableCell>
+              <TableCell className={num}>{minus(p.overlap.trSitting)}</TableCell>
+              <TableCell className={num}>{minus(p.overlap.pool)}</TableCell>
+              <TableCell className={num}>{minus(p.overlap.placed)}</TableCell>
               <TableCell />
             </TableRow>
             <TableRow className="font-semibold">
-              <TableCell>Total (distinct students)</TableCell>
-              <TableCell className={num}>{p.offlineCleared.value.toLocaleString()}</TableCell>
-              <TableCell className={num}>{p.trCleared.value.toLocaleString()}</TableCell>
-              <TableCell className={num}>{p.trSitting.toLocaleString()}</TableCell>
-              <TableCell className={num}>{p.pool.value.toLocaleString()}</TableCell>
-              <TableCell className={num}>{p.placed.value.toLocaleString()}</TableCell>
+              <TableCell>Total distinct students</TableCell>
+              <TableCell className={num}>
+                {p.offlineCleared.value.toLocaleString()}{" "}
+                <span className="font-normal text-muted-foreground">({sumOf(p.byCompetency, "offlineCleared").toLocaleString()})</span>
+              </TableCell>
+              <TableCell className={num}>
+                {p.trCleared.value.toLocaleString()}{" "}
+                <span className="font-normal text-muted-foreground">({sumOf(p.byCompetency, "trCleared").toLocaleString()})</span>
+              </TableCell>
+              <TableCell className={num}>
+                {p.trSitting.toLocaleString()}{" "}
+                <span className="font-normal text-muted-foreground">({sumOf(p.byCompetency, "trSitting").toLocaleString()})</span>
+              </TableCell>
+              <TableCell className={num}>
+                {p.pool.value.toLocaleString()}{" "}
+                <span className="font-normal text-muted-foreground">({sumOf(p.byCompetency, "pool").toLocaleString()})</span>
+              </TableCell>
+              <TableCell className={num}>
+                {p.placed.value.toLocaleString()}{" "}
+                <span className="font-normal text-muted-foreground">({sumOf(p.byCompetency, "placed").toLocaleString()})</span>
+              </TableCell>
               <TableCell className={num}>{fmtPct(p.placedFromPool)}</TableCell>
             </TableRow>
           </TableBody>
