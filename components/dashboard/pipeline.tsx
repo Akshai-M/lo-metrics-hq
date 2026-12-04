@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, BadgeCheck, Briefcase, Gavel, Minus, TrendingDown, TrendingUp, Users, type LucideIcon } from "lucide-react";
+import { BadgeCheck, Briefcase, Gavel, Minus, TrendingDown, TrendingUp, Users, type LucideIcon } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
 import type { Growth, Overview } from "@/lib/api";
 import { COMPETENCIES } from "@/lib/shared";
@@ -142,17 +142,23 @@ function FlowSteps({ ov, online }: { ov: Pick<Overview, "funnel" | "pipeline">; 
   const all = [
     { label: "Online → Offline", pct: off?.pct ?? null, num: off?.num, den: off?.den, hint: "of students who cleared Online, attempted Offline", online: true },
     { label: "Offline → TR", pct: tr?.pct ?? null, num: tr?.num, den: tr?.den, hint: "of students who cleared Offline, attempted TR", online: false },
-    { label: "TR → Assessed Pool", pct: p.poolFromTrSitting, num: p.pool.value, den: p.trSitting, hint: "of students who sat TR, cleared it", online: false },
+    {
+      label: "TR → Assessed Pool",
+      pct: tr && tr.den ? Math.round((1000 * p.pool.value) / tr.num) / 10 : null,
+      num: p.pool.value,
+      den: tr?.num,
+      hint: "of students who attempted TR after offline, cleared it",
+      online: false,
+    },
     { label: "Assessed Pool → Placed", pct: p.placedFromPool, num: p.placed.value, den: p.pool.value, hint: "of the assessed pool, placed after entry", online: false },
   ];
   const steps = all.filter((s) => !s.online || online);
   return (
     <div className={cn("grid grid-cols-1 gap-px border-t bg-border sm:grid-cols-2", steps.length === 4 ? "xl:grid-cols-4" : "xl:grid-cols-3")}>
-      {steps.map((s, i) => (
+      {steps.map((s) => (
         <div key={s.label} className="relative flex flex-col gap-2 bg-card p-5">
           <span className="flex items-center gap-2 text-sm text-muted-foreground">
             {s.label}
-            {i < steps.length - 1 && <ArrowRight className="hidden size-3.5 xl:inline" />}
           </span>
           <div className="font-serif text-3xl tabular-nums">{fmtPct(s.pct)}</div>
           <div className="text-xs text-muted-foreground">
