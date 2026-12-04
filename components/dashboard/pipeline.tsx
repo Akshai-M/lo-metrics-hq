@@ -244,7 +244,7 @@ export function TiersCard({ t }: { t: Overview["tiers"] }) {
                       </TableCell>
                       {cols.map((c) => (
                         <TableCell key={c.label} className={cn(num, "px-3")}>
-                          {sec.pick(row)[c.i].toLocaleString()}
+                          {sec.pick(row)[c.i].toLocaleString("en-US")}
                         </TableCell>
                       ))}
                     </TableRow>
