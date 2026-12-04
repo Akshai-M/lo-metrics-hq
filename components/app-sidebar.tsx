@@ -1,6 +1,6 @@
 "use client";
 
-import { BarChart3, GraduationCap, Layers, LayoutDashboard, LogOut, Table2, UserRound, Activity, Briefcase, Timer, Users } from "lucide-react";
+import { GraduationCap, Layers, LayoutDashboard, LogOut, Table2, UserRound, Activity, Timer, Users } from "lucide-react";
 import { useSignOut } from "@/components/auth-forms";
 import {
   Sidebar,
@@ -18,16 +18,11 @@ import {
 
 import { TABS, type Tab } from "@/lib/tabs";
 
-// Hidden from the menu for now (pages stay in the code). Remove a key here to show it again.
-const HIDDEN_FROM_MENU: Tab[] = ["competency", "outcomes"]; // Competency split, Placement & TR
-
 const ICONS: Record<Tab, typeof LayoutDashboard> = {
   overview: LayoutDashboard,
   splits: Table2,
   yog: GraduationCap,
-  competency: BarChart3,
   reattempts: Timer,
-  outcomes: Briefcase,
   students: Users,
   health: Activity,
 };
@@ -62,7 +57,7 @@ export function AppSidebar({
         <SidebarGroup>
           <SidebarGroupContent>
             <SidebarMenu>
-              {TABS.filter((t) => !HIDDEN_FROM_MENU.includes(t.key)).map((t) => {
+              {TABS.map((t) => {
                 const Icon = ICONS[t.key];
                 return (
                   <SidebarMenuItem key={t.key}>

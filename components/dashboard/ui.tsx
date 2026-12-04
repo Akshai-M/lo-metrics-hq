@@ -8,9 +8,7 @@ export const DESCRIPTIONS: Record<Tab, string> = {
   overview: "Students attempting and clearing FT competency assessments, across all competencies, cohorts and dates.",
   splits: "Attempted and qualified students by competency, mode and period.",
   yog: "Clearance by mode, overall and by year of graduation.",
-  competency: "Clearance and reattempts by competency and by assessment mode, and why attempts fail.",
   reattempts: "How many attempts students need to clear, and how long it takes.",
-  outcomes: "From the assessed pool to placement, and how technical rounds turn out.",
   students: "One row per student for the current filters. Search, sort and download.",
   health: "Where the numbers come from: the latest run, exam events read, and attempts that could not be evaluated.",
 };
