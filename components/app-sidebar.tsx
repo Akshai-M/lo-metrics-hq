@@ -18,6 +18,9 @@ import {
 
 import { TABS, type Tab } from "@/lib/tabs";
 
+// Hidden from the menu for now (pages stay in the code). Remove a key here to show it again.
+const HIDDEN_FROM_MENU: Tab[] = ["competency", "outcomes"]; // Competency split, Placement & TR
+
 const ICONS: Record<Tab, typeof LayoutDashboard> = {
   overview: LayoutDashboard,
   splits: Table2,
@@ -59,7 +62,7 @@ export function AppSidebar({
         <SidebarGroup>
           <SidebarGroupContent>
             <SidebarMenu>
-              {TABS.map((t) => {
+              {TABS.filter((t) => !HIDDEN_FROM_MENU.includes(t.key)).map((t) => {
                 const Icon = ICONS[t.key];
                 return (
                   <SidebarMenuItem key={t.key}>
