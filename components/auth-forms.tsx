@@ -41,9 +41,9 @@ export function LoginForm() {
     const f = new FormData(e.currentTarget);
     setPending(true);
     const err = await post("/api/auth/login", { username: f.get("username"), password: f.get("password") });
+    setPending(false);
     if (err) {
       setError(err);
-      setPending(false);
       return;
     }
     router.replace("/");

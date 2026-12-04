@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Layers } from "lucide-react";
 import { LoginForm } from "@/components/auth-forms";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 export const metadata: Metadata = { title: "Sign in · LO Metrics HQ" };
 
@@ -17,14 +17,11 @@ export default function LoginPage() {
             <div className="font-semibold">
               LO Metrics HQ<span className="text-primary">.</span>
             </div>
-            <div className="eyebrow">ACD LO</div>
           </div>
         </div>
         <Card className="rounded-lg">
           <CardHeader>
-            <div className="eyebrow">Internal report</div>
             <CardTitle className="font-serif text-2xl font-normal">Sign in</CardTitle>
-            <CardDescription>Use the account your admin gave you.</CardDescription>
           </CardHeader>
           <CardContent>
             <LoginForm />
