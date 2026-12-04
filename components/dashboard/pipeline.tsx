@@ -179,8 +179,8 @@ const COMP_COLORS = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(
  */
 export function TiersCard({ t }: { t: Overview["tiers"] }) {
   const sections = [
-    { title: "Level", order: t.levelOrder, pick: (c: { levels: number[] }) => c.levels, under: true },
-    { title: "Verdict band", order: t.verdictOrder, pick: (c: { verdicts: number[] }) => c.verdicts, under: false },
+    { title: "Level", order: t.levelOrder, pick: (c: { levels: number[] }) => c.levels, total: t.levels, under: true },
+    { title: "Verdict band", order: t.verdictOrder, pick: (c: { verdicts: number[] }) => c.verdicts, total: t.verdicts, under: false },
   ];
   return (
     <Card className="gap-0 overflow-hidden rounded-lg py-0">
@@ -249,6 +249,17 @@ export function TiersCard({ t }: { t: Overview["tiers"] }) {
                       ))}
                     </TableRow>
                   ))}
+                  <TableRow className="font-semibold">
+                    <TableCell className="sticky left-0 z-10 bg-card px-4 sm:px-5">Total distinct students</TableCell>
+                    {cols.map((c) => (
+                      <TableCell key={c.label} className={cn(num, "px-3")}>
+                        {sec.total[c.i].toLocaleString("en-US")}{" "}
+                        <span className="font-normal text-muted-foreground">
+                          ({t.byCompetency.reduce((s, r) => s + sec.pick(r)[c.i], 0).toLocaleString("en-US")})
+                        </span>
+                      </TableCell>
+                    ))}
+                  </TableRow>
                 </TableBody>
               </Table>
             </div>
