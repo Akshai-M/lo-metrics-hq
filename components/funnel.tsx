@@ -124,9 +124,9 @@ function FunnelTable({ funnel }: { funnel: F }) {
       <Table className="tabular">
         <TableHeader className="bg-muted/50">
           <TableRow className="hover:bg-transparent">
-            <TableHead className="pl-5">Competency</TableHead>
+            <TableHead>Competency</TableHead>
             {head.map((s) => (
-              <TableHead key={stageLabel(s)} className="text-right last:pr-5">
+              <TableHead key={stageLabel(s)} className="text-right">
                 {stageLabel(s)}
               </TableHead>
             ))}
@@ -135,9 +135,9 @@ function FunnelTable({ funnel }: { funnel: F }) {
         <TableBody className="font-mono">
           {funnel.byCompetency.map((c) => (
             <TableRow key={c.competency}>
-              <TableCell className="pl-5 font-sans font-medium">{c.competency}</TableCell>
+              <TableCell className="font-sans font-medium">{c.competency}</TableCell>
               {c.stages.map((s, i) => (
-                <TableCell key={stageLabel(s)} className={cn("text-right last:pr-5", s.count === 0 && "text-muted-foreground/60")}>
+                <TableCell key={stageLabel(s)} className={cn("text-right", s.count === 0 && "text-muted-foreground/60")}>
                   {s.count.toLocaleString()}
                   {i > 0 && <span className="ml-1.5 text-xs text-muted-foreground">({pct(s.conversion)})</span>}
                 </TableCell>

@@ -179,8 +179,8 @@ const COMP_COLORS = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(
  */
 export function TiersCard({ t }: { t: Overview["tiers"] }) {
   const sections = [
-    { title: "Level", order: t.levelOrder, pick: (c: { levels: number[] }) => c.levels, total: t.levels, under: true },
-    { title: "Verdict band", order: t.verdictOrder, pick: (c: { verdicts: number[] }) => c.verdicts, total: t.verdicts, under: false },
+    { title: "Level", order: t.levelOrder, pick: (c: { levels: number[] }) => c.levels, total: t.levels, under: true, rowTotal: true },
+    { title: "Verdict band", order: t.verdictOrder, pick: (c: { verdicts: number[] }) => c.verdicts, total: t.verdicts, under: false, rowTotal: true },
   ];
   return (
     <Card className="gap-0 overflow-hidden rounded-lg py-0">
@@ -204,65 +204,79 @@ export function TiersCard({ t }: { t: Overview["tiers"] }) {
           series.map((r, i) => [r.competency, { label: SHORT[r.competency] ?? r.competency, color: COMP_COLORS[i % COMP_COLORS.length] }])
         ) as ChartConfig;
         return (
-          <CardContent key={sec.title} className="flex flex-col gap-4 border-b px-4 py-5 last:border-b-0 sm:px-5">
-            <div className="flex flex-wrap items-center gap-2">
+          <CardContent key={sec.title} className="flex flex-col gap-4 border-b px-0 py-5 last:border-b-0">
+            <div className="flex flex-wrap items-center gap-2 px-5">
               <span className="eyebrow">{sec.title}</span>
               {sec.under && (
                 <span className="rounded bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">Below L1 and Below L2: under consideration</span>
               )}
             </div>
-            <ChartContainer config={cfg} className="aspect-auto h-[240px] w-full">
-              <BarChart data={data} margin={{ top: 8, right: 4, left: 0, bottom: 0 }} barCategoryGap="25%">
-                <CartesianGrid vertical={false} strokeDasharray="3 4" stroke="var(--grid)" />
-                <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={8} interval={0} />
-                <YAxis tickLine={false} axisLine={false} width={36} allowDecimals={false} />
-                <ChartTooltip cursor={{ fill: "var(--muted)", opacity: 0.6 }} content={<ChartTooltipContent />} />
-                <ChartLegend content={<ChartLegendContent />} />
-                {series.map((r) => (
-                  <Bar key={r.competency} dataKey={r.competency} fill={`var(--color-${r.competency})`} radius={[3, 3, 0, 0]} />
-                ))}
-              </BarChart>
-            </ChartContainer>
-            <div className="-mx-4 overflow-x-auto sm:-mx-5">
-              <Table className="min-w-max">
-                <TableHeader>
-                  <TableRow>
-                    <TableHead className="sticky left-0 z-10 min-w-44 bg-card px-4 sm:px-5">Competency</TableHead>
-                    {cols.map((c) => (
-                      <TableHead key={c.label} className={cn(num, "px-3")}>
-                        {SHORT_LABEL[c.label] ?? c.label}
-                      </TableHead>
-                    ))}
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {t.byCompetency.map((row) => (
-                    <TableRow key={row.competency}>
-                      <TableCell className="sticky left-0 z-10 bg-card px-4 font-medium sm:px-5">
-                        {SHORT[row.competency] ?? row.competency}
-                        <span className="hidden text-muted-foreground lg:inline"> · {compName(row.competency)}</span>
-                      </TableCell>
-                      {cols.map((c) => (
-                        <TableCell key={c.label} className={cn(num, "px-3")}>
-                          {sec.pick(row)[c.i].toLocaleString("en-US")}
-                        </TableCell>
-                      ))}
-                    </TableRow>
+            <div className="px-5">
+              <ChartContainer config={cfg} className="aspect-auto h-[240px] w-full">
+                <BarChart data={data} margin={{ top: 8, right: 4, left: 0, bottom: 0 }} barCategoryGap="25%">
+                  <CartesianGrid vertical={false} strokeDasharray="3 4" stroke="var(--grid)" />
+                  <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={8} interval={0} />
+                  <YAxis tickLine={false} axisLine={false} width={36} allowDecimals={false} />
+                  <ChartTooltip cursor={{ fill: "var(--muted)", opacity: 0.6 }} content={<ChartTooltipContent />} />
+                  <ChartLegend content={<ChartLegendContent />} />
+                  {series.map((r) => (
+                    <Bar key={r.competency} dataKey={r.competency} fill={`var(--color-${r.competency})`} radius={[3, 3, 0, 0]} />
                   ))}
-                  <TableRow className="font-semibold">
-                    <TableCell className="sticky left-0 z-10 bg-card px-4 sm:px-5">Total distinct students</TableCell>
+                </BarChart>
+              </ChartContainer>
+            </div>
+          <Table className="min-w-max">
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="sticky left-0 z-10 min-w-44 bg-card">Competency</TableHead>
+                  {cols.map((c) => (
+                    <TableHead key={c.label} className={num}>
+                      {SHORT_LABEL[c.label] ?? c.label}
+                    </TableHead>
+                  ))}
+                  {sec.rowTotal && <TableHead className={cn(num, "font-semibold")}>Total</TableHead>}
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {t.byCompetency.map((row) => (
+                  <TableRow key={row.competency}>
+                    <TableCell className="sticky left-0 z-10 bg-card font-medium">
+                      {SHORT[row.competency] ?? row.competency}
+                      <span className="hidden text-muted-foreground lg:inline"> · {compName(row.competency)}</span>
+                    </TableCell>
                     {cols.map((c) => (
-                      <TableCell key={c.label} className={cn(num, "px-3")}>
-                        {sec.total[c.i].toLocaleString("en-US")}{" "}
-                        <span className="font-normal text-muted-foreground">
-                          ({t.byCompetency.reduce((s, r) => s + sec.pick(r)[c.i], 0).toLocaleString("en-US")})
-                        </span>
+                      <TableCell key={c.label} className={num}>
+                        {sec.pick(row)[c.i].toLocaleString("en-US")}
                       </TableCell>
                     ))}
+                    {sec.rowTotal && (
+                      <TableCell className={cn(num, "font-semibold")}>
+                        {cols.reduce((s, c) => s + sec.pick(row)[c.i], 0).toLocaleString("en-US")}
+                      </TableCell>
+                    )}
                   </TableRow>
-                </TableBody>
-              </Table>
-            </div>
+                ))}
+                <TableRow className="font-semibold">
+                  <TableCell className="sticky left-0 z-10 bg-card">Total distinct students</TableCell>
+                  {cols.map((c) => (
+                    <TableCell key={c.label} className={num}>
+                      {sec.total[c.i].toLocaleString("en-US")}{" "}
+                      <span className="font-normal text-muted-foreground">
+                        ({t.byCompetency.reduce((s, r) => s + sec.pick(r)[c.i], 0).toLocaleString("en-US")})
+                      </span>
+                    </TableCell>
+                  ))}
+                  {sec.rowTotal && (
+                    <TableCell className={cn(num, "font-semibold")}>
+                      {cols.reduce((s, c) => s + sec.total[c.i], 0).toLocaleString("en-US")}{" "}
+                      <span className="font-normal text-muted-foreground">
+                        ({cols.reduce((s, c) => s + t.byCompetency.reduce((r, row) => r + sec.pick(row)[c.i], 0), 0).toLocaleString("en-US")})
+                      </span>
+                    </TableCell>
+                  )}
+                </TableRow>
+              </TableBody>
+          </Table>
           </CardContent>
         );
       })}
@@ -329,67 +343,65 @@ export function CompetencyPipeline({ ov }: { ov: Pick<Overview, "pipeline"> }) {
           total. Placed % = placed ÷ assessed pool in that competency.
         </CardDescription>
       </CardHeader>
-      <div className="overflow-x-auto">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Competency</TableHead>
-              <TableHead className={num}>Offline cleared</TableHead>
-              <TableHead className={num}>TR cleared</TableHead>
-              <TableHead className={num}>Sitting TR interview</TableHead>
-              <TableHead className={num}>Assessed pool</TableHead>
-              <TableHead className={num}>Placed</TableHead>
-              <TableHead className={num}>Placed %</TableHead>
+    <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Competency</TableHead>
+            <TableHead className={num}>Offline cleared</TableHead>
+            <TableHead className={num}>TR cleared</TableHead>
+            <TableHead className={num}>Sitting TR interview</TableHead>
+            <TableHead className={num}>Assessed pool</TableHead>
+            <TableHead className={num}>Placed</TableHead>
+            <TableHead className={num}>Placed %</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {p.byCompetency.map((c) => (
+            <TableRow key={c.competency}>
+              <TableCell className="font-medium">{COMPETENCIES[c.competency as keyof typeof COMPETENCIES] ?? c.competency}</TableCell>
+              <TableCell className={num}>{c.offlineCleared.toLocaleString()}</TableCell>
+              <TableCell className={num}>{c.trCleared.toLocaleString()}</TableCell>
+              <TableCell className={num}>{c.trSitting.toLocaleString()}</TableCell>
+              <TableCell className={num}>{c.pool.toLocaleString()}</TableCell>
+              <TableCell className={num}>{c.placed.toLocaleString()}</TableCell>
+              <TableCell className={num}>{fmtPct(c.placedPct)}</TableCell>
             </TableRow>
-          </TableHeader>
-          <TableBody>
-            {p.byCompetency.map((c) => (
-              <TableRow key={c.competency}>
-                <TableCell className="font-medium">{COMPETENCIES[c.competency as keyof typeof COMPETENCIES] ?? c.competency}</TableCell>
-                <TableCell className={num}>{c.offlineCleared.toLocaleString()}</TableCell>
-                <TableCell className={num}>{c.trCleared.toLocaleString()}</TableCell>
-                <TableCell className={num}>{c.trSitting.toLocaleString()}</TableCell>
-                <TableCell className={num}>{c.pool.toLocaleString()}</TableCell>
-                <TableCell className={num}>{c.placed.toLocaleString()}</TableCell>
-                <TableCell className={num}>{fmtPct(c.placedPct)}</TableCell>
-              </TableRow>
-            ))}
-            <TableRow className="text-muted-foreground">
-              <TableCell>Repeats: students already counted in another competency</TableCell>
-              <TableCell className={num}>{minus(p.overlap.offlineCleared)}</TableCell>
-              <TableCell className={num}>{minus(p.overlap.trCleared)}</TableCell>
-              <TableCell className={num}>{minus(p.overlap.trSitting)}</TableCell>
-              <TableCell className={num}>{minus(p.overlap.pool)}</TableCell>
-              <TableCell className={num}>{minus(p.overlap.placed)}</TableCell>
-              <TableCell />
-            </TableRow>
-            <TableRow className="font-semibold">
-              <TableCell>Total distinct students</TableCell>
-              <TableCell className={num}>
-                {p.offlineCleared.value.toLocaleString()}{" "}
-                <span className="font-normal text-muted-foreground">({sumOf(p.byCompetency, "offlineCleared").toLocaleString()})</span>
-              </TableCell>
-              <TableCell className={num}>
-                {p.trCleared.value.toLocaleString()}{" "}
-                <span className="font-normal text-muted-foreground">({sumOf(p.byCompetency, "trCleared").toLocaleString()})</span>
-              </TableCell>
-              <TableCell className={num}>
-                {p.trSitting.toLocaleString()}{" "}
-                <span className="font-normal text-muted-foreground">({sumOf(p.byCompetency, "trSitting").toLocaleString()})</span>
-              </TableCell>
-              <TableCell className={num}>
-                {p.pool.value.toLocaleString()}{" "}
-                <span className="font-normal text-muted-foreground">({sumOf(p.byCompetency, "pool").toLocaleString()})</span>
-              </TableCell>
-              <TableCell className={num}>
-                {p.placed.value.toLocaleString()}{" "}
-                <span className="font-normal text-muted-foreground">({sumOf(p.byCompetency, "placed").toLocaleString()})</span>
-              </TableCell>
-              <TableCell className={num}>{fmtPct(p.placedFromPool)}</TableCell>
-            </TableRow>
-          </TableBody>
-        </Table>
-      </div>
+          ))}
+          <TableRow className="text-muted-foreground">
+            <TableCell>Repeats: students already counted in another competency</TableCell>
+            <TableCell className={num}>{minus(p.overlap.offlineCleared)}</TableCell>
+            <TableCell className={num}>{minus(p.overlap.trCleared)}</TableCell>
+            <TableCell className={num}>{minus(p.overlap.trSitting)}</TableCell>
+            <TableCell className={num}>{minus(p.overlap.pool)}</TableCell>
+            <TableCell className={num}>{minus(p.overlap.placed)}</TableCell>
+            <TableCell />
+          </TableRow>
+          <TableRow className="font-semibold">
+            <TableCell>Total distinct students</TableCell>
+            <TableCell className={num}>
+              {p.offlineCleared.value.toLocaleString()}{" "}
+              <span className="font-normal text-muted-foreground">({sumOf(p.byCompetency, "offlineCleared").toLocaleString()})</span>
+            </TableCell>
+            <TableCell className={num}>
+              {p.trCleared.value.toLocaleString()}{" "}
+              <span className="font-normal text-muted-foreground">({sumOf(p.byCompetency, "trCleared").toLocaleString()})</span>
+            </TableCell>
+            <TableCell className={num}>
+              {p.trSitting.toLocaleString()}{" "}
+              <span className="font-normal text-muted-foreground">({sumOf(p.byCompetency, "trSitting").toLocaleString()})</span>
+            </TableCell>
+            <TableCell className={num}>
+              {p.pool.value.toLocaleString()}{" "}
+              <span className="font-normal text-muted-foreground">({sumOf(p.byCompetency, "pool").toLocaleString()})</span>
+            </TableCell>
+            <TableCell className={num}>
+              {p.placed.value.toLocaleString()}{" "}
+              <span className="font-normal text-muted-foreground">({sumOf(p.byCompetency, "placed").toLocaleString()})</span>
+            </TableCell>
+            <TableCell className={num}>{fmtPct(p.placedFromPool)}</TableCell>
+          </TableRow>
+        </TableBody>
+    </Table>
     </Card>
   );
 }

@@ -48,7 +48,7 @@ export function ModeTable({ rows, total, levels, modes }: { rows: Row[]; total: 
     <Table className="tabular">
       <TableHeader className="bg-muted/50">
         <TableRow className="hover:bg-transparent">
-          <TableHead rowSpan={2} className="sticky left-0 z-10 bg-muted pl-5 align-bottom">Competency</TableHead>
+          <TableHead rowSpan={2} className="sticky left-0 z-10 bg-muted align-bottom">Competency</TableHead>
           {MODES.map((m) => (
             <TableHead key={m} colSpan={3} className={cn(sep, "h-9 text-center font-semibold", TEXT[m])}>
               {HEAD[m]}
@@ -59,13 +59,13 @@ export function ModeTable({ rows, total, levels, modes }: { rows: Row[]; total: 
               TR cleared, by level
             </TableHead>
           )}
-          {showDelta && <TableHead rowSpan={2} className={cn(sep, "pr-5 text-right align-bottom")}>Online − Offline</TableHead>}
+          {showDelta && <TableHead rowSpan={2} className={cn(sep, "text-right align-bottom")}>Online − Offline</TableHead>}
         </TableRow>
         <TableRow className="hover:bg-transparent">
           {MODES.flatMap((m) => [
             <TableHead key={`${m}-a`} className={cn(sep, "h-9 text-right text-xs")}>Attempted</TableHead>,
             <TableHead key={`${m}-c`} className="h-9 text-right text-xs">Cleared</TableHead>,
-            <TableHead key={`${m}-p`} className="h-9 text-right text-xs">Clear %</TableHead>,
+            <TableHead key={`${m}-p`} className={cn("h-9 text-right text-xs", (levels || showDelta) && "last:pr-2")}>Clear %</TableHead>,
           ])}
         </TableRow>
       </TableHeader>
@@ -75,7 +75,7 @@ export function ModeTable({ rows, total, levels, modes }: { rows: Row[]; total: 
           const d = delta(r);
           return (
             <TableRow key={r.competency} className={cn(isTotal && "border-t-2 bg-muted/40 font-semibold hover:bg-muted/40")}>
-              <TableCell className={cn("sticky left-0 z-10 pl-5 font-sans", isTotal ? "bg-muted" : "bg-card font-medium")}>{r.competency}</TableCell>
+              <TableCell className={cn("sticky left-0 z-10 font-sans", isTotal ? "bg-muted" : "bg-card font-medium")}>{r.competency}</TableCell>
               {MODES.flatMap((m) => {
                 const c = r.modes[m];
                 const empty = c.attempted === 0;
@@ -91,7 +91,7 @@ export function ModeTable({ rows, total, levels, modes }: { rows: Row[]; total: 
                 </TableCell>
               )}
               {showDelta && (
-                <TableCell className={cn(sep, "pr-5 text-right", d === null ? "text-muted-foreground/60" : d >= 0 ? "text-positive" : "text-negative")}>
+                <TableCell className={cn(sep, "text-right", d === null ? "text-muted-foreground/60" : d >= 0 ? "text-positive" : "text-negative")}>
                   {d === null ? "—" : `${d >= 0 ? "+" : ""}${d.toFixed(1)}pp`}
                 </TableCell>
               )}

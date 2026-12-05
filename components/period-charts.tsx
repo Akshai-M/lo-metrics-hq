@@ -465,7 +465,7 @@ function MonthlyPanel({ months, overall, modes }: { months: { label: string; cel
   );
   return (
     <div className="rounded-md border">
-      <div className="flex flex-col gap-0.5 border-b px-4 py-3">
+      <div className="flex flex-col gap-0.5 border-b px-5 py-3">
         <span className="eyebrow">Monthly view</span>
         <span className="text-[11px] text-muted-foreground">
           Qualified / attempted and clearance % per mode. ▲ ▼ = change from the previous month.
@@ -474,7 +474,7 @@ function MonthlyPanel({ months, overall, modes }: { months: { label: string; cel
       <Table className="tabular">
         <TableHeader className="bg-muted/50">
           <TableRow className="hover:bg-transparent">
-            <TableHead rowSpan={2} className="sticky left-0 z-10 bg-muted pl-4 align-bottom">
+            <TableHead rowSpan={2} className="sticky left-0 z-10 bg-muted align-bottom">
               Period
             </TableHead>
             {modes.map((m, i) => (
@@ -500,13 +500,13 @@ function MonthlyPanel({ months, overall, modes }: { months: { label: string; cel
         <TableBody>
           {overall.length > 0 && (
             <TableRow className="bg-muted/40 font-semibold hover:bg-muted/40">
-              <TableCell className="sticky left-0 z-10 bg-muted pl-4">Overall</TableCell>
+              <TableCell className="sticky left-0 z-10 bg-muted">Overall</TableCell>
               {modes.map((m, i) => modeCells(m, pick(overall, m), i > 0, true))}
             </TableRow>
           )}
           {months.map((mo) => (
             <TableRow key={mo.label}>
-              <TableCell className="sticky left-0 z-10 bg-card pl-4 font-medium">{mo.label}</TableCell>
+              <TableCell className="sticky left-0 z-10 bg-card font-medium">{mo.label}</TableCell>
               {modes.map((m, i) => modeCells(m, pick(mo.cells, m), i > 0))}
             </TableRow>
           ))}

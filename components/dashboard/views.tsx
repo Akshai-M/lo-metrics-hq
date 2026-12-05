@@ -168,15 +168,6 @@ export function StudentsView({ d }: { d: Dashboard }) {
     <>
       <Hero tab="students" runAt={d.latest.run.runAt} />
       <Card className="gap-0 rounded-lg py-0">
-        <CardHeader className="border-b py-5">
-          <div className="eyebrow">01 — Student-wise</div>
-          <CardTitle className="font-serif text-2xl font-normal">Students</CardTitle>
-          <CardDescription>
-            Candidate IDs only; the data has no names or emails. Attempts count assessment sittings and TR interviews in the selected modes (
-            {ov.filters.modes.join(" + ")}). Cleared = cleared at the {stage} stage, the same rule as the headline. The download has the rows matching the
-            search, in the current sort order.
-          </CardDescription>
-        </CardHeader>
         <StudentsTable students={d.students?.students ?? []} clearedLabel={stage.toLowerCase()} activeDays={ov.options.activeDays} />
       </Card>
     </>
