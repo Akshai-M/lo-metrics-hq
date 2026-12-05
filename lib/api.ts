@@ -193,9 +193,11 @@ export type Failures = {
 export type StudentRow = {
   candidateId: string;
   yog: string;
-  competencies: string[];
+  attempted: { competency: string; modes: string[] }[];
   attempts: number;
+  attemptCounts: { mode: string; competency: string; count: number }[];
   cleared: string[];
+  trLevels: { competency: string; level: string }[];
   trLevel: string | null;
   trLevelCompetency: string | null;
   lastAttempt: string;

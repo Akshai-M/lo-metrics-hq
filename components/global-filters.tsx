@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { format, parseISO } from "date-fns";
-import type { DateRange } from "react-day-picker";
 import { CalendarIcon, RotateCcw, SlidersHorizontal } from "lucide-react";
 import type { FilterOptions, Filters } from "@/lib/api";
 import { FILTER_KEYS, type FilterQuery } from "@/lib/shared";
@@ -59,12 +58,14 @@ export function GlobalFilters({
   options,
   compNames,
   pending,
+  studentsTab = false,
   onApply,
 }: {
   applied: FilterQuery;
   options: FilterOptions;
   compNames: Record<string, string>;
   pending: boolean;
+  studentsTab?: boolean;
   onApply: (filters: FilterQuery) => void;
 }) {
   const [draft, setDraft] = useState<FilterQuery>(applied);
@@ -154,25 +155,28 @@ export function GlobalFilters({
         </ToggleGroup>
       </Field>
 
-      <div className="flex flex-col gap-2 lg:gap-1.5">
-        <Toggle
-          id={`${p}-online`}
-          label="Include online data"
-          checked={f.online}
-          onChange={(on) => {
-            // On: a full Offline + TR choice becomes all three modes. Off: Online leaves the mode choice.
-            if (on) set({ online: "1", modes: f.modes.length === 2 ? null : f.modes.join(",") });
-            else set({ online: null, modes: list(f.modes.filter((m) => m !== "Online"), ["Offline", "TR"]) });
-          }}
-        />
-        <Toggle id={`${p}-unev`} label="Include unevaluable attempts" checked={f.unevaluable} onChange={(on) => set({ unev: on ? "1" : null })} />
-        <Toggle
-          id={`${p}-active`}
-          label={`Active students only (assumed: any attempt in the last ${options.activeDays} days)`}
-          checked={f.active}
-          onChange={(on) => set({ active: on ? "1" : null })}
-        />
-      </div>
+      {/* Not on the Students tab: its table lists every student in the selection. */}
+      {!studentsTab && (
+        <div className="flex flex-col gap-2 lg:gap-1.5">
+          <Toggle
+            id={`${p}-online`}
+            label="Include online data"
+            checked={f.online}
+            onChange={(on) => {
+              // On: a full Offline + TR choice becomes all three modes. Off: Online leaves the mode choice.
+              if (on) set({ online: "1", modes: f.modes.length === 2 ? null : f.modes.join(",") });
+              else set({ online: null, modes: list(f.modes.filter((m) => m !== "Online"), ["Offline", "TR"]) });
+            }}
+          />
+          <Toggle id={`${p}-unev`} label="Include unevaluable attempts" checked={f.unevaluable} onChange={(on) => set({ unev: on ? "1" : null })} />
+          <Toggle
+            id={`${p}-active`}
+            label={`Active students only (assumed: any attempt in the last ${options.activeDays} days)`}
+            checked={f.active}
+            onChange={(on) => set({ active: on ? "1" : null })}
+          />
+        </div>
+      )}
     </>
   );
 
@@ -239,7 +243,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   );
 }
 
-/** Date range in a popover calendar; "Done" sets it in the draft filters (the bar's Apply button loads it). */
+/** From and To dates, each with its own calendar side by side (same control as the period charts). "Done" sets them in the draft filters. */
 function DateRangePicker({
   from,
   to,
@@ -254,33 +258,47 @@ function DateRangePicker({
   onApply: (from: string | null, to: string | null) => void;
 }) {
   const [open, setOpen] = useState(false);
-  const [range, setRange] = useState<DateRange | undefined>();
-  const current: DateRange | undefined = from || to ? { from: from ? parseISO(from) : undefined, to: to ? parseISO(to) : undefined } : undefined;
+  const [range, setRange] = useState<{ from: string; to: string } | null>(null);
+  const lo = min ?? "";
+  const hi = max ?? "";
+  const cur = range ?? { from: from ?? lo, to: to ?? hi };
   const label = from || to ? `${from ? show(from) : "Start"} – ${to ? show(to) : "Latest"}` : "All dates";
-  const disabled = [...(min ? [{ before: parseISO(min) }] : []), ...(max ? [{ after: parseISO(max) }] : [])];
+
+  const side = (name: string, value: string, bounds: { lo: string; hi: string }, set: (d: string) => void) => (
+    <div className="flex flex-col">
+      <div className="flex items-baseline justify-between gap-3 px-3 pt-3">
+        <span className="eyebrow">{name}</span>
+        <span className="text-sm font-medium">{show(value)}</span>
+      </div>
+      <Calendar
+        mode="single"
+        required
+        selected={parseISO(value)}
+        defaultMonth={parseISO(value)}
+        disabled={[...(bounds.lo ? [{ before: parseISO(bounds.lo) }] : []), ...(bounds.hi ? [{ after: parseISO(bounds.hi) }] : [])]}
+        onSelect={(d) => d && set(day(d))}
+      />
+    </div>
+  );
 
   return (
     <Popover
       open={open}
       onOpenChange={(o) => {
         setOpen(o);
-        if (o) setRange(current);
+        if (o) setRange(null);
       }}
     >
       <PopoverTrigger render={<Button variant="outline" className="w-full justify-start bg-card font-normal lg:w-auto" />}>
         <CalendarIcon className="text-muted-foreground" />
         <span className="truncate">{label}</span>
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-auto p-0">
-        <Calendar
-          mode="range"
-          selected={range}
-          onSelect={setRange}
-          defaultMonth={range?.from ?? (max ? parseISO(max) : undefined)}
-          numberOfMonths={1}
-          disabled={disabled}
-        />
-        <div className="flex items-center justify-end gap-2 border-t p-2">
+      <PopoverContent align="start" className="max-h-[80vh] w-auto max-w-[calc(100vw-2rem)] overflow-y-auto p-0">
+        <div className="flex flex-col divide-y sm:flex-row sm:divide-x sm:divide-y-0">
+          {side("From", cur.from, { lo, hi: cur.to || hi }, (d) => setRange({ from: d, to: cur.to }))}
+          {side("To", cur.to, { lo: cur.from || lo, hi }, (d) => setRange({ from: cur.from, to: d }))}
+        </div>
+        <div className="flex items-center justify-end gap-2 border-t px-3 py-2">
           <Button
             variant="ghost"
             size="sm"
@@ -293,9 +311,8 @@ function DateRangePicker({
           </Button>
           <Button
             size="sm"
-            disabled={!range?.from}
             onClick={() => {
-              onApply(range?.from ? day(range.from) : null, range?.to ? day(range.to) : range?.from ? day(range.from) : null);
+              onApply(cur.from === lo ? null : cur.from, cur.to === hi ? null : cur.to);
               setOpen(false);
             }}
           >

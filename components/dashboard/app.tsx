@@ -128,7 +128,7 @@ export function DashboardApp({ initial, user }: { initial: Dashboard; user: stri
         </header>
         <div className="flex w-full min-w-0 flex-1 flex-col gap-6 px-4 py-6 md:px-6 lg:px-8 lg:py-8 2xl:px-12">
           {showBar && (
-            <GlobalFilters applied={filters} options={shown.overview.options} compNames={COMPETENCIES} pending={loading} onApply={(f) => void go(tab, f)} />
+            <GlobalFilters applied={filters} options={shown.overview.options} compNames={COMPETENCIES} pending={loading} studentsTab={tab === "students"} onApply={(f) => void go(tab, f)} />
           )}
           {error && (
             <p className="rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive">
