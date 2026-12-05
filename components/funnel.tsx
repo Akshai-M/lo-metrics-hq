@@ -1,48 +1,20 @@
 import type { Overview, Stage } from "@/lib/api";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 
 type F = Overview["funnel"];
 type S = F["stages"][number];
 
-const BAR: Record<string, string> = {
-  Online: "bg-online",
-  Offline: "bg-offline",
-  TR: "bg-tr",
-};
-const pct = (c: S["conversion"]) =>
-  c && c.pct !== null ? `${c.pct.toFixed(1)}%` : "—";
+const BAR: Record<string, string> = { Online: "bg-online", Offline: "bg-offline", TR: "bg-tr" };
+const pct = (c: S["conversion"]) => (c && c.pct !== null ? `${c.pct.toFixed(1)}%` : "—");
 const stageLabel = (s: S) => `${s.mode} ${s.step}`;
-const STAGE_NAME: Record<Stage, string> = {
-  offline: "Offline cleared",
-  tr: "TR cleared",
-  both: "Offline and TR cleared",
-};
+const STAGE_NAME: Record<Stage, string> = { offline: "Offline cleared", tr: "TR cleared", both: "Offline and TR cleared" };
 
 /** Same-student conversion from the previous stage, as a sentence. */
 function conversionLabel(prev: S, s: S) {
-  const p = (
-    <span className="font-mono font-semibold text-foreground tabular-nums">
-      {pct(s.conversion)}
-    </span>
-  );
-  const n = s.conversion
-    ? ` (${s.conversion.num.toLocaleString()} / ${s.conversion.den.toLocaleString()})`
-    : "";
+  const p = <span className="font-mono font-semibold text-foreground tabular-nums">{pct(s.conversion)}</span>;
+  const n = s.conversion ? ` (${s.conversion.num.toLocaleString()} / ${s.conversion.den.toLocaleString()})` : "";
   if (s.step === "cleared")
     return (
       <>
@@ -64,17 +36,7 @@ function poolIndex(stages: S[], pool: Stage) {
   return stages.findIndex((s) => s.mode === target && s.step === "cleared");
 }
 
-export function StageFunnel({
-  funnel,
-  poolEntry,
-  online,
-  index = "01",
-}: {
-  funnel: F;
-  poolEntry: Stage;
-  online: boolean;
-  index?: string;
-}) {
+export function StageFunnel({ funnel, poolEntry, online, index = "01" }: { funnel: F; poolEntry: Stage; online: boolean; index?: string }) {
   const { stages } = funnel;
   const top = stages[0]?.count ?? 0;
   const pool = poolIndex(stages, poolEntry);
@@ -83,22 +45,17 @@ export function StageFunnel({
     <Card className="gap-0 rounded-lg py-0">
       <CardHeader className="border-b py-5">
         <div className="eyebrow">{index} — Stage funnel</div>
-        <CardTitle className="font-serif text-2xl font-normal">
-          From attempt to TR
-        </CardTitle>
+        <CardTitle className="font-serif text-2xl font-normal">From attempt to TR</CardTitle>
         <CardDescription>
-          Distinct students. Each stage counts everyone who reached it in a
-          competency, whatever their path; the lines between stages follow the
-          same students in the same competency.
-          {!online && " Online is off, so the funnel starts at Offline."} TR is
-          not a gate; the placement pool opens after {STAGE_NAME[poolEntry]}.
+          Distinct students. Each stage counts everyone who reached it in a competency, whatever their path; the lines between stages
+          follow the same students in the same competency.
+          {!online && " Online is off, so the funnel starts at Offline."} TR is not a gate; the placement pool opens after{" "}
+          {STAGE_NAME[poolEntry]}.
         </CardDescription>
       </CardHeader>
       <CardContent className="py-5">
         {stages.length === 0 || top === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            No data for this selection.
-          </p>
+          <p className="text-sm text-muted-foreground">No data for this selection.</p>
         ) : (
           <ol className="flex flex-col">
             {stages.map((s, i) => (
@@ -112,27 +69,17 @@ export function StageFunnel({
                   <span className="text-sm">
                     <span className="font-medium">{stageLabel(s)}</span>
                     {s.mode === "TR" && s.step === "attempted" && (
-                      <span className="ml-1.5 rounded bg-muted px-1 py-0.5 text-[10px] text-muted-foreground">
-                        capacity-limited
-                      </span>
+                      <span className="ml-1.5 rounded bg-muted px-1 py-0.5 text-[10px] text-muted-foreground">capacity-limited</span>
                     )}
                   </span>
                   <div className="flex items-center gap-2">
                     <div className="h-6 flex-1 overflow-hidden rounded bg-muted">
                       <div
-                        className={cn(
-                          "h-full rounded",
-                          BAR[s.mode],
-                          s.step === "attempted" && "opacity-45",
-                        )}
-                        style={{
-                          width: `${Math.max(0.5, (100 * s.count) / top)}%`,
-                        }}
+                        className={cn("h-full rounded", BAR[s.mode], s.step === "attempted" && "opacity-45")}
+                        style={{ width: `${Math.max(0.5, (100 * s.count) / top)}%` }}
                       />
                     </div>
-                    <span className="w-14 text-right font-mono text-sm font-semibold tabular-nums">
-                      {s.count.toLocaleString()}
-                    </span>
+                    <span className="w-14 text-right font-mono text-sm font-semibold tabular-nums">{s.count.toLocaleString()}</span>
                   </div>
                 </div>
                 {i === pool && (
@@ -188,23 +135,11 @@ function FunnelTable({ funnel }: { funnel: F }) {
         <TableBody className="font-mono">
           {funnel.byCompetency.map((c) => (
             <TableRow key={c.competency}>
-              <TableCell className="font-sans font-medium">
-                {c.competency}
-              </TableCell>
+              <TableCell className="font-sans font-medium">{c.competency}</TableCell>
               {c.stages.map((s, i) => (
-                <TableCell
-                  key={stageLabel(s)}
-                  className={cn(
-                    "text-right",
-                    s.count === 0 && "text-muted-foreground/60",
-                  )}
-                >
+                <TableCell key={stageLabel(s)} className={cn("text-right", s.count === 0 && "text-muted-foreground/60")}>
                   {s.count.toLocaleString()}
-                  {i > 0 && (
-                    <span className="ml-1.5 text-xs text-muted-foreground">
-                      ({pct(s.conversion)})
-                    </span>
-                  )}
+                  {i > 0 && <span className="ml-1.5 text-xs text-muted-foreground">({pct(s.conversion)})</span>}
                 </TableCell>
               ))}
             </TableRow>

@@ -1,46 +1,26 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
-import {
-  ArrowDown,
-  ArrowUp,
-  ChevronLeft,
-  ChevronRight,
-  Download,
-  Search,
-  Upload,
-} from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Download, Search, Upload } from "lucide-react";
 import type { StudentRow } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 
 const PAGE = 25;
 const MAX_IDS = 10;
 const parseIds = (text: string) =>
-  text.split(",").map((v) => v.trim()).filter(Boolean);
+  text
+    .split(",")
+    .map((v) => v.trim())
+    .filter(Boolean);
 const unquote = (v: string | undefined) => (v ?? "").trim().replace(/^"|"$/g, "").trim();
 const TR_ORDER = ["Below L1", "L1", "Below L2", "L2", "L3", "L4"];
 const MODES = ["Online", "Offline", "TR"];
 const listOr = (xs: string[]) => (xs.length ? xs.join(", ") : "—");
 
-type Key =
-  | "candidateId"
-  | "yog"
-  | "competencies"
-  | "attempts"
-  | "cleared"
-  | "trLevel"
-  | "lastAttempt"
-  | "active";
+type Key = "candidateId" | "yog" | "competencies" | "attempts" | "cleared" | "trLevel" | "lastAttempt" | "active";
 const COLUMNS: { key: Key; label: string; numeric?: boolean }[] = [
   { key: "candidateId", label: "Candidate ID" },
   { key: "yog", label: "YOG" },
@@ -67,8 +47,7 @@ function sortValue(r: StudentRow, k: Key): string | number {
   }
 }
 
-const csvCell = (v: string | number) =>
-  /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v);
+const csvCell = (v: string | number) => (/[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
 
 function downloadCsv(rows: StudentRow[], clearedLabel: string) {
   const head = [
@@ -112,15 +91,7 @@ function downloadCsv(rows: StudentRow[], clearedLabel: string) {
 }
 
 /** One row per student, for the global filters. Search, sort and pages are local; CSV = the searched + sorted rows. */
-export function StudentsTable({
-  students,
-  clearedLabel,
-  activeDays,
-}: {
-  students: StudentRow[];
-  clearedLabel: string;
-  activeDays: number;
-}) {
+export function StudentsTable({ students, clearedLabel, activeDays }: { students: StudentRow[]; clearedLabel: string; activeDays: number }) {
   const [q, setQ] = useState("");
   // IDs loaded from a CSV (user_id column). Replaces the typed search until cleared or typed over.
   const [imported, setImported] = useState<string[] | null>(null);
@@ -137,17 +108,12 @@ export function StudentsTable({
   const matched = ids.length ? students.filter((r) => wanted.has(r.candidateId.toLowerCase())).length : students.length;
 
   const rows = useMemo(() => {
-    const found = ids.length
-      ? students.filter((r) => wanted.has(r.candidateId.toLowerCase()))
-      : students;
+    const found = ids.length ? students.filter((r) => wanted.has(r.candidateId.toLowerCase())) : students;
     const dir = sort.desc ? -1 : 1;
     return [...found].sort((a, b) => {
       const x = sortValue(a, sort.key);
       const y = sortValue(b, sort.key);
-      return (
-        (x < y ? -1 : x > y ? 1 : a.candidateId.localeCompare(b.candidateId)) *
-        dir
-      );
+      return (x < y ? -1 : x > y ? 1 : a.candidateId.localeCompare(b.candidateId)) * dir;
     });
     // ids and wanted are derived from imported / q, which are the real dependencies.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -159,9 +125,7 @@ export function StudentsTable({
 
   function onSearch(value: string) {
     if (parseIds(value).length > MAX_IDS) {
-      setNotice(
-        `Search takes up to ${MAX_IDS} candidate IDs, comma-separated. For more, import a CSV with a user_id column.`,
-      );
+      setNotice(`Search takes up to ${MAX_IDS} candidate IDs, comma-separated. For more, import a CSV with a user_id column.`);
       return;
     }
     setNotice(null);
@@ -179,7 +143,12 @@ export function StudentsTable({
       return;
     }
     const found = [
-      ...new Set(lines.slice(1).map((l) => unquote(l.split(",")[col])).filter(Boolean)),
+      ...new Set(
+        lines
+          .slice(1)
+          .map((l) => unquote(l.split(",")[col]))
+          .filter(Boolean),
+      ),
     ];
     if (!found.length) {
       setNotice("No user_id values found in the CSV.");
@@ -227,20 +196,15 @@ export function StudentsTable({
                 e.target.value = "";
               }}
             />
-            <div className="flex flex-col items-start gap-0.5">
+            <div className="flex items-center gap-2">
+              <span className="text-xs text-muted-foreground">
+                Header must be <code className="font-mono">user_id</code>
+              </span>
               <Button variant="outline" size="sm" onClick={() => fileRef.current?.click()}>
                 <Upload /> Import CSV
               </Button>
-              <span className="text-[11px] text-muted-foreground">
-                Header must be <code className="font-mono">user_id</code>
-              </span>
             </div>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => downloadCsv(rows, clearedLabel)}
-              disabled={!rows.length}
-            >
+            <Button variant="outline" size="sm" onClick={() => downloadCsv(rows, clearedLabel)} disabled={!rows.length}>
               <Download /> Download CSV
             </Button>
           </div>
@@ -269,20 +233,11 @@ export function StudentsTable({
             {COLUMNS.map((c) => {
               const on = sort.key === c.key;
               return (
-                <TableHead
-                  key={c.key}
-                  className={cn(c.numeric && "text-right")}
-                  aria-sort={
-                    on ? (sort.desc ? "descending" : "ascending") : "none"
-                  }
-                >
+                <TableHead key={c.key} className={cn(c.numeric && "text-right")} aria-sort={on ? (sort.desc ? "descending" : "ascending") : "none"}>
                   <Button
                     variant="ghost"
                     size="xs"
-                    className={cn(
-                      "-ml-2 font-medium text-muted-foreground hover:text-foreground",
-                      on && "text-foreground",
-                    )}
+                    className={cn("-ml-2 font-medium text-muted-foreground hover:text-foreground", on && "text-foreground")}
                     onClick={() => {
                       setSort(
                         on
@@ -295,9 +250,7 @@ export function StudentsTable({
                       setPage(0);
                     }}
                   >
-                    {c.key === "active"
-                        ? `${c.label} (${activeDays}d, assumed)`
-                        : c.label}
+                    {c.key === "active" ? `${c.label} (${activeDays}d, assumed)` : c.label}
                     {on && (sort.desc ? <ArrowDown /> : <ArrowUp />)}
                   </Button>
                 </TableHead>
@@ -308,19 +261,14 @@ export function StudentsTable({
         <TableBody>
           {shown.length === 0 ? (
             <TableRow>
-              <TableCell
-                colSpan={COLUMNS.length}
-                className="py-6 text-sm text-muted-foreground"
-              >
+              <TableCell colSpan={COLUMNS.length} className="py-6 text-sm text-muted-foreground">
                 No students for this selection.
               </TableCell>
             </TableRow>
           ) : (
             shown.map((r) => (
               <TableRow key={r.candidateId}>
-                <TableCell className="font-mono text-xs">
-                  {r.candidateId}
-                </TableCell>
+                <TableCell className="font-mono text-xs">{r.candidateId}</TableCell>
                 <TableCell>{r.yog}</TableCell>
                 <TableCell className="text-xs">
                   {MODES.map((m) => (
@@ -336,22 +284,10 @@ export function StudentsTable({
                     </div>
                   ))}
                 </TableCell>
-                <TableCell className="text-xs">
-                  {listOr(r.cleared)}
-                </TableCell>
-                <TableCell className="text-xs">
-                  {listOr(r.trLevels.map((t) => `${t.competency}-${t.level}`))}
-                </TableCell>
-                <TableCell className="font-mono text-xs">
-                  {r.lastAttempt}
-                </TableCell>
-                <TableCell>
-                  {r.active ? (
-                    "Yes"
-                  ) : (
-                    <span className="text-muted-foreground">No</span>
-                  )}
-                </TableCell>
+                <TableCell className="text-xs">{listOr(r.cleared)}</TableCell>
+                <TableCell className="text-xs">{listOr(r.trLevels.map((t) => `${t.competency}-${t.level}`))}</TableCell>
+                <TableCell className="font-mono text-xs">{r.lastAttempt}</TableCell>
+                <TableCell>{r.active ? "Yes" : <span className="text-muted-foreground">No</span>}</TableCell>
               </TableRow>
             ))
           )}
@@ -362,22 +298,10 @@ export function StudentsTable({
         <span className="tabular-nums">
           Page {current + 1} of {pages}
         </span>
-        <Button
-          variant="outline"
-          size="icon-sm"
-          aria-label="Previous page"
-          disabled={current === 0}
-          onClick={() => setPage(current - 1)}
-        >
+        <Button variant="outline" size="icon-sm" aria-label="Previous page" disabled={current === 0} onClick={() => setPage(current - 1)}>
           <ChevronLeft />
         </Button>
-        <Button
-          variant="outline"
-          size="icon-sm"
-          aria-label="Next page"
-          disabled={current >= pages - 1}
-          onClick={() => setPage(current + 1)}
-        >
+        <Button variant="outline" size="icon-sm" aria-label="Next page" disabled={current >= pages - 1} onClick={() => setPage(current + 1)}>
           <ChevronRight />
         </Button>
       </div>
