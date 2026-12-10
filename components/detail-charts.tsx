@@ -8,7 +8,7 @@ const countConfig = { count: { label: "Pairs", color: "var(--chart-2)" } } satis
 
 /**
  * Counts per bucket (one series). Buckets listed in `muted` (e.g. "Not cleared yet") are drawn
- * in a neutral colour because they are not part of the scale.
+ * in red: they are the not-attempted / not-yet-cleared numbers the team works on.
  */
 export function BucketChart({ data, unit, muted = [] }: { data: Bucket[]; unit: string; muted?: string[] }) {
   const total = data.reduce((s, b) => s + b.count, 0);
@@ -34,7 +34,7 @@ export function BucketChart({ data, unit, muted = [] }: { data: Bucket[]; unit: 
         />
         <Bar dataKey="count" radius={[4, 4, 0, 0]} maxBarSize={64}>
           {data.map((b) => (
-            <Cell key={b.bucket} fill={muted.includes(b.bucket) ? "var(--chart-5)" : "var(--color-count)"} />
+            <Cell key={b.bucket} fill={muted.includes(b.bucket) ? "var(--destructive)" : "var(--color-count)"} />
           ))}
           <LabelList dataKey="count" position="top" className="fill-muted-foreground font-mono text-xs" formatter={(v) => Number(v).toLocaleString()} />
         </Bar>

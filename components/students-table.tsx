@@ -1,9 +1,11 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Download, Search, Upload } from "lucide-react";
-import type { StudentRow } from "@/lib/api";
+import type { FilterOptions, StudentRow } from "@/lib/api";
+import type { FilterQuery } from "@/lib/shared";
 import { Button } from "@/components/ui/button";
+import { StudentsDownload, groupOf, inPool } from "@/components/students-download";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
@@ -20,7 +22,15 @@ const TR_ORDER = ["Below L1", "L1", "Below L2", "L2", "L3", "L4"];
 const MODES = ["Online", "Offline", "TR"];
 const listOr = (xs: string[]) => (xs.length ? xs.join(", ") : "—");
 
-type Key = "candidateId" | "yog" | "competencies" | "attempts" | "cleared" | "trLevel" | "lastAttempt" | "active";
+type PlacementFilter = "all" | "Placed" | "Not placed";
+const PLACEMENT_OPTIONS: { value: PlacementFilter; label: string }[] = [
+  { value: "all", label: "All" },
+  { value: "Placed", label: "Placed" },
+  { value: "Not placed", label: "Not placed" },
+];
+
+type Key = "candidateId" | "yog" | "competencies" | "attempts" | "cleared" | "trLevel" | "lastAttempt" | "active" | "placement";
+type Sort = { key: Key; desc: boolean };
 const COLUMNS: { key: Key; label: string; numeric?: boolean }[] = [
   { key: "candidateId", label: "Candidate ID" },
   { key: "yog", label: "YOG" },
@@ -30,6 +40,7 @@ const COLUMNS: { key: Key; label: string; numeric?: boolean }[] = [
   { key: "trLevel", label: "TR level" },
   { key: "lastAttempt", label: "Last attempt" },
   { key: "active", label: "Active" },
+  { key: "placement", label: "Placement" },
 ];
 
 function sortValue(r: StudentRow, k: Key): string | number {
@@ -42,86 +53,78 @@ function sortValue(r: StudentRow, k: Key): string | number {
       return r.trLevel ? TR_ORDER.indexOf(r.trLevel) : -2;
     case "active":
       return r.active ? 1 : 0;
+    case "placement":
+      return groupOf(r);
     default:
       return r[k];
   }
 }
 
-const csvCell = (v: string | number) => (/[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
-
-function downloadCsv(rows: StudentRow[], clearedLabel: string) {
-  const head = [
-    "candidate_id",
-    "yog",
-    "competencies_attempted",
-    "total_attempts",
-    "attempts_by_mode_competency",
-    `cleared_competencies_${clearedLabel}`,
-    "tr_levels_by_competency",
-    "latest_tr_level",
-    "latest_tr_competency",
-    "last_attempt",
-    "active",
-  ];
-  const lines = rows.map((r) =>
-    [
-      r.candidateId,
-      r.yog,
-      r.attempted.map((a) => `${a.competency} (${a.modes.join("|")})`).join(";"),
-      r.attempts,
-      r.attemptCounts.map((a) => `${a.mode}:${a.competency}:${a.count}`).join(";"),
-      r.cleared.join(";"),
-      r.trLevels.map((t) => `${t.competency}:${t.level}`).join(";"),
-      r.trLevel ?? "",
-      r.trLevelCompetency ?? "",
-      r.lastAttempt,
-      r.active ? "yes" : "no",
-    ]
-      .map(csvCell)
-      .join(","),
-  );
-  const blob = new Blob([[head.join(","), ...lines].join("\n")], {
-    type: "text/csv",
+/** Returns a new sorted array (the input is not changed). */
+function sortStudents(list: StudentRow[], sort: Sort) {
+  const dir = sort.desc ? -1 : 1;
+  return [...list].sort((a, b) => {
+    const x = sortValue(a, sort.key);
+    const y = sortValue(b, sort.key);
+    return (x < y ? -1 : x > y ? 1 : a.candidateId.localeCompare(b.candidateId)) * dir;
   });
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = `students-${new Date().toISOString().slice(0, 10)}.csv`;
-  a.click();
-  URL.revokeObjectURL(a.href);
 }
 
-/** One row per student, for the global filters. Search, sort and pages are local; CSV = the searched + sorted rows. */
-export function StudentsTable({ students, clearedLabel, activeDays }: { students: StudentRow[]; clearedLabel: string; activeDays: number }) {
+/** One row per student, for the global filters. Search, placement, sort and pages are local. */
+export function StudentsTable({
+  students: all,
+  clearedLabel,
+  activeDays,
+  applied,
+  options,
+  loadStudents,
+}: {
+  students: StudentRow[];
+  clearedLabel: string;
+  activeDays: number;
+  applied: FilterQuery;
+  options: FilterOptions;
+  loadStudents: (f: FilterQuery) => Promise<StudentRow[]>;
+}) {
+  const students = useMemo(() => all.filter(inPool), [all]);
   const [q, setQ] = useState("");
   // IDs loaded from a CSV (user_id column). Replaces the typed search until cleared or typed over.
   const [imported, setImported] = useState<string[] | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
-  const [sort, setSort] = useState<{ key: Key; desc: boolean }>({
+  const [sort, setSort] = useState<Sort>({
     key: "lastAttempt",
     desc: true,
   });
   const [page, setPage] = useState(0);
+  const [placement, setPlacement] = useState<PlacementFilter>("all");
+  const [csvOpen, setCsvOpen] = useState(false);
 
   const ids = imported ?? parseIds(q);
   const wanted = new Set(ids.map((v) => v.toLowerCase()));
-  const matched = ids.length ? students.filter((r) => wanted.has(r.candidateId.toLowerCase())).length : students.length;
-
-  const rows = useMemo(() => {
-    const found = ids.length ? students.filter((r) => wanted.has(r.candidateId.toLowerCase())) : students;
-    const dir = sort.desc ? -1 : 1;
-    return [...found].sort((a, b) => {
-      const x = sortValue(a, sort.key);
-      const y = sortValue(b, sort.key);
-      return (x < y ? -1 : x > y ? 1 : a.candidateId.localeCompare(b.candidateId)) * dir;
-    });
+  // Students in the search / import selection, before the placement filter.
+  const scope = useMemo(
+    () => (ids.length ? students.filter((r) => wanted.has(r.candidateId.toLowerCase())) : students),
     // ids and wanted are derived from imported / q, which are the real dependencies.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [students, imported, q, sort]);
+    [students, imported, q],
+  );
+
+  const rows = useMemo(
+    () => sortStudents(scope.filter((r) => placement === "all" || r.placement === placement), sort),
+    [scope, placement, sort],
+  );
 
   const pages = Math.max(1, Math.ceil(rows.length / PAGE));
   const current = Math.min(page, pages - 1);
   const shown = rows.slice(current * PAGE, current * PAGE + PAGE);
+
+  const sortRows = useCallback((list: StudentRow[]) => sortStudents(list, sort), [sort]);
+  const idsLabel = imported
+    ? `${imported.length.toLocaleString()} imported IDs`
+    : ids.length
+      ? `${ids.length} searched ID${ids.length === 1 ? "" : "s"}`
+      : null;
 
   function onSearch(value: string) {
     if (parseIds(value).length > MAX_IDS) {
@@ -184,6 +187,25 @@ export function StudentsTable({ students, clearedLabel, activeDays }: { students
           <span className="text-sm text-muted-foreground tabular-nums">
             {rows.length.toLocaleString()} {rows.length === 1 ? "student" : "students"}
           </span>
+          <div className="flex items-center gap-2">
+            <span className="text-xs text-muted-foreground">Placement</span>
+            <div role="group" aria-label="Placement filter" className="flex items-center gap-1 rounded-md border bg-card p-0.5">
+              {PLACEMENT_OPTIONS.map((o) => (
+                <Button
+                  key={o.value}
+                  variant={placement === o.value ? "default" : "ghost"}
+                  size="xs"
+                  aria-pressed={placement === o.value}
+                  onClick={() => {
+                    setPlacement(o.value);
+                    setPage(0);
+                  }}
+                >
+                  {o.label}
+                </Button>
+              ))}
+            </div>
+          </div>
           <div className="flex gap-2 sm:ml-auto">
             <input
               ref={fileRef}
@@ -204,7 +226,7 @@ export function StudentsTable({ students, clearedLabel, activeDays }: { students
                 <Upload /> Import CSV
               </Button>
             </div>
-            <Button variant="outline" size="sm" onClick={() => downloadCsv(rows, clearedLabel)} disabled={!rows.length}>
+            <Button variant="outline" size="sm" onClick={() => setCsvOpen(true)} disabled={!students.length}>
               <Download /> Download CSV
             </Button>
           </div>
@@ -215,7 +237,7 @@ export function StudentsTable({ students, clearedLabel, activeDays }: { students
               <>
                 <span>
                   Imported {imported.length.toLocaleString()} IDs
-                  {imported.length - matched > 0 && ` · ${(imported.length - matched).toLocaleString()} not in this selection`}
+                  {imported.length - scope.length > 0 && ` · ${(imported.length - scope.length).toLocaleString()} not in this selection`}
                 </span>
                 <Button variant="link" size="xs" onClick={clearImport}>
                   Clear import
@@ -288,6 +310,9 @@ export function StudentsTable({ students, clearedLabel, activeDays }: { students
                 <TableCell className="text-xs">{listOr(r.trLevels.map((t) => `${t.competency}-${t.level}`))}</TableCell>
                 <TableCell className="font-mono text-xs">{r.lastAttempt}</TableCell>
                 <TableCell>{r.active ? "Yes" : <span className="text-muted-foreground">No</span>}</TableCell>
+                <TableCell className="text-xs">
+                  {groupOf(r)}
+                </TableCell>
               </TableRow>
             ))
           )}
@@ -305,6 +330,21 @@ export function StudentsTable({ students, clearedLabel, activeDays }: { students
           <ChevronRight />
         </Button>
       </div>
+
+      {csvOpen && (
+        <StudentsDownload
+          onClose={() => setCsvOpen(false)}
+          applied={applied}
+          options={options}
+          current={all}
+          placement={placement}
+          ids={ids}
+          idsLabel={idsLabel}
+          sortRows={sortRows}
+          loadStudents={loadStudents}
+          clearedLabel={clearedLabel}
+        />
+      )}
     </div>
   );
 }

@@ -17,7 +17,7 @@ type MultiOption = { value: string; label: string; short?: string; disabled?: bo
 
 /**
  * Dropdown of checkboxes. Calls onChange with the new selection (in option order).
- * The last checked box can't be unchecked.
+ * The last checked box can't be unchecked, unless allowEmpty (then "Deselect all" is offered too).
  */
 export function MultiSelect({
   label,
@@ -79,7 +79,7 @@ export function MultiSelect({
             </DropdownMenuItem>
             {allowEmpty && (
               <DropdownMenuItem disabled={sel.length === 0} closeOnClick={false} onClick={() => apply([])}>
-                Clear
+                Deselect all
               </DropdownMenuItem>
             )}
           </DropdownMenuGroup>

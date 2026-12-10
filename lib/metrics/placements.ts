@@ -73,7 +73,11 @@ export async function loadPlacements(path: string): Promise<{ file: boolean; row
   const f = Bun.file(path);
   if (!(await f.exists())) return { file: false, rows: [], skipped: 0 };
   const [head, ...body] = parseCsv(await f.text());
-  const col = (name: string) => head.findIndex((h) => h.trim().toLowerCase() === name.toLowerCase());
+  // Exact header first: the export also has a "User ID" column (no dashes) before "user id".
+  const col = (name: string) => {
+    const exact = head.findIndex((h) => h.trim() === name);
+    return exact >= 0 ? exact : head.findIndex((h) => h.trim().toLowerCase() === name.toLowerCase());
+  };
   const c = {
     id: col("user id"),
     day: col("Date of Entry"),

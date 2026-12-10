@@ -25,9 +25,17 @@ const ATTEMPTS = [
 const day = (d: Date) => format(d, "yyyy-MM-dd");
 const show = (d: string) => format(parseISO(d), "d MMM yyyy");
 
+/**
+ * A list filter (competency / YOG / mode) with everything deselected. Only lives in drafts: the
+ * server reads an empty list as "all", so a draft holding it is never sent (see hasNone).
+ */
+export const NONE = "none";
+export const hasNone = (q: FilterQuery) => q.comps === NONE || q.yogs === NONE || q.modes === NONE;
+
 /** Same reading of the filter fields as the server (lib/metrics/filters.ts), for the draft shown in the bar. */
-function parse(q: FilterQuery, o: FilterOptions): Filters {
+export function parse(q: FilterQuery, o: FilterOptions): Filters {
   const pick = (raw: string | undefined, allowed: string[]) => {
+    if (raw === NONE) return [];
     const chosen = (raw ?? "").split(",").filter((v) => allowed.includes(v));
     return chosen.length ? allowed.filter((v) => chosen.includes(v)) : [...allowed];
   };
@@ -45,8 +53,8 @@ function parse(q: FilterQuery, o: FilterOptions): Filters {
   };
 }
 
-const clean = (q: FilterQuery) => Object.fromEntries(FILTER_KEYS.filter((k) => q[k]).map((k) => [k, q[k]])) as FilterQuery;
-const same = (a: FilterQuery, b: FilterQuery) => JSON.stringify(clean(a)) === JSON.stringify(clean(b));
+export const clean = (q: FilterQuery) => Object.fromEntries(FILTER_KEYS.filter((k) => q[k]).map((k) => [k, q[k]])) as FilterQuery;
+export const same = (a: FilterQuery, b: FilterQuery) => JSON.stringify(clean(a)) === JSON.stringify(clean(b));
 
 /**
  * Filter bar shared by every tab. Changes are a draft until "Apply", which loads the current
@@ -76,20 +84,10 @@ export function GlobalFilters({
     setDraft(applied);
   }
   const [sheetOpen, setSheetOpen] = useState(false);
-  const f = parse(draft, options);
   const dirty = !same(draft, applied);
+  const empty = hasNone(draft);
   const activeCount = Object.keys(clean(applied)).length;
 
-  function set(updates: FilterQuery | Record<string, string | null>) {
-    setDraft((d) => {
-      const next: Record<string, string | undefined> = { ...d };
-      for (const [k, v] of Object.entries(updates)) next[k] = v ?? undefined;
-      return clean(next as FilterQuery);
-    });
-  }
-  // A full selection is the default, so it is left out.
-  const list = (next: string[], all: string[]) => (all.every((v) => next.includes(v)) ? null : next.join(","));
-  const allowedModes = options.modes.filter((m) => f.online || m !== "Online");
   const apply = () => {
     onApply(clean(draft));
     setSheetOpen(false);
@@ -99,89 +97,12 @@ export function GlobalFilters({
     setSheetOpen(false);
   };
 
-  // Rendered once inline (large screens) and once in the sheet (small screens); p keeps ids unique.
   const controls = (p: string) => (
-    <>
-      <MultiSelect
-        label="Competency"
-        allLabel="All competencies"
-        selected={f.comps}
-        options={options.competencies.map((c) => ({ value: c, label: `${c} ${compNames[c] ?? ""}`, short: c }))}
-        onChange={(next) => set({ comps: list(next, options.competencies) })}
-      />
-      <MultiSelect
-        label="YOG"
-        allLabel="All cohorts"
-        selected={f.yogs}
-        options={options.yogs.map((y) => ({ value: y, label: y }))}
-        onChange={(next) => set({ yogs: list(next, options.yogs) })}
-      />
-      <MultiSelect
-        label="Mode"
-        allLabel={f.online ? "All modes" : "Offline + TR"}
-        selected={f.modes}
-        options={options.modes.map((m) => ({
-          value: m,
-          label: MODE_LABEL[m] ?? m,
-          short: m,
-          disabled: m === "Online" && !f.online,
-          hint: m === "Online" && !f.online ? "turn on “Include online”" : undefined,
-        }))}
-        onChange={(next) => set({ modes: list(next, allowedModes) })}
-      />
-
-      <Field label="Date range">
-        <DateRangePicker from={f.from} to={f.to} min={options.minDay} max={options.maxDay} onApply={(from, to) => set({ from, to })} />
-      </Field>
-
-      <Field label="Attempt type">
-        <ToggleGroup
-          aria-label="Attempt type"
-          value={[f.attempt]}
-          onValueChange={(v: string[]) => v[0] && v[0] !== f.attempt && set({ attempt: v[0] === "all" ? null : v[0] })}
-          spacing={0}
-          className="w-full rounded-md border bg-muted/60 p-0.5 lg:w-auto"
-        >
-          {ATTEMPTS.map((a) => (
-            <ToggleGroupItem
-              key={a.value}
-              value={a.value}
-              size="sm"
-              className="flex-1 rounded-[5px]! border-0! px-2.5 text-muted-foreground data-pressed:bg-card data-pressed:text-foreground data-pressed:shadow-sm aria-pressed:bg-card aria-pressed:text-foreground aria-pressed:shadow-sm lg:flex-none"
-            >
-              {a.label}
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
-      </Field>
-
-      {/* Not on the Students tab: its table lists every student in the selection. */}
-      {!studentsTab && (
-        <div className="flex flex-col gap-2 lg:gap-1.5">
-          <Toggle
-            id={`${p}-online`}
-            label="Include online data"
-            checked={f.online}
-            onChange={(on) => {
-              // On: a full Offline + TR choice becomes all three modes. Off: Online leaves the mode choice.
-              if (on) set({ online: "1", modes: f.modes.length === 2 ? null : f.modes.join(",") });
-              else set({ online: null, modes: list(f.modes.filter((m) => m !== "Online"), ["Offline", "TR"]) });
-            }}
-          />
-          <Toggle id={`${p}-unev`} label="Include unevaluable attempts" checked={f.unevaluable} onChange={(on) => set({ unev: on ? "1" : null })} />
-          <Toggle
-            id={`${p}-active`}
-            label={`Active students only (assumed: any attempt in the last ${options.activeDays} days)`}
-            checked={f.active}
-            onChange={(on) => set({ active: on ? "1" : null })}
-          />
-        </div>
-      )}
-    </>
+    <FilterFields idPrefix={p} value={draft} onChange={setDraft} options={options} compNames={compNames} hideToggles={studentsTab} />
   );
 
   const applyButton = (className?: string) => (
-    <Button onClick={apply} disabled={!dirty || pending} className={className}>
+    <Button onClick={apply} disabled={!dirty || pending || empty} title={empty ? "Pick at least one competency, YOG and mode" : undefined} className={className}>
       {pending && <Spinner />}
       Apply
     </Button>
@@ -233,6 +154,120 @@ export function GlobalFilters({
     </section>
   );
 }
+
+/**
+ * The filter controls on their own, for a value held by the caller (the filter bar's draft, or the
+ * Students download dialog). Rendered once inline and once in the sheet; idPrefix keeps ids unique.
+ */
+export function FilterFields({
+  idPrefix,
+  value,
+  onChange,
+  options,
+  compNames,
+  hideToggles = false,
+}: {
+  idPrefix: string;
+  value: FilterQuery;
+  onChange: (next: FilterQuery) => void;
+  options: FilterOptions;
+  compNames: Record<string, string>;
+  hideToggles?: boolean;
+}) {
+  const f = parse(value, options);
+  function set(updates: FilterQuery | Record<string, string | null>) {
+    const next: Record<string, string | undefined> = { ...value };
+    for (const [k, v] of Object.entries(updates)) next[k] = v ?? undefined;
+    onChange(clean(next as FilterQuery));
+  }
+  // A full selection is the default, so it is left out; nothing selected is NONE.
+  const list = (next: string[], all: string[]) => (!next.length ? NONE : all.every((v) => next.includes(v)) ? null : next.join(","));
+  const allowedModes = options.modes.filter((m) => f.online || m !== "Online");
+  const p = idPrefix;
+  return (
+    <>
+      <MultiSelect
+        label="Competency"
+        allLabel="All competencies"
+        allowEmpty
+        selected={f.comps}
+        options={options.competencies.map((c) => ({ value: c, label: `${c} ${compNames[c] ?? ""}`, short: c }))}
+        onChange={(next) => set({ comps: list(next, options.competencies) })}
+      />
+      <MultiSelect
+        label="YOG"
+        allLabel="All cohorts"
+        allowEmpty
+        selected={f.yogs}
+        options={options.yogs.map((y) => ({ value: y, label: y }))}
+        onChange={(next) => set({ yogs: list(next, options.yogs) })}
+      />
+      <MultiSelect
+        label="Mode"
+        allLabel={f.online ? "All modes" : "Offline + TR"}
+        allowEmpty
+        selected={f.modes}
+        options={options.modes.map((m) => ({
+          value: m,
+          label: MODE_LABEL[m] ?? m,
+          short: m,
+          disabled: m === "Online" && !f.online,
+          hint: m === "Online" && !f.online ? "turn on “Include online”" : undefined,
+        }))}
+        onChange={(next) => set({ modes: list(next, allowedModes) })}
+      />
+
+      <Field label="Date range">
+        <DateRangePicker from={f.from} to={f.to} min={options.minDay} max={options.maxDay} onApply={(from, to) => set({ from, to })} />
+      </Field>
+
+      <Field label="Attempt type">
+        <ToggleGroup
+          aria-label="Attempt type"
+          value={[f.attempt]}
+          onValueChange={(v: string[]) => v[0] && v[0] !== f.attempt && set({ attempt: v[0] === "all" ? null : v[0] })}
+          spacing={0}
+          className="w-full rounded-md border bg-muted/60 p-0.5 lg:w-auto"
+        >
+          {ATTEMPTS.map((a) => (
+            <ToggleGroupItem
+              key={a.value}
+              value={a.value}
+              size="sm"
+              className="flex-1 rounded-[5px]! border-0! px-2.5 text-muted-foreground data-pressed:bg-card data-pressed:text-foreground data-pressed:shadow-sm aria-pressed:bg-card aria-pressed:text-foreground aria-pressed:shadow-sm lg:flex-none"
+            >
+              {a.label}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+      </Field>
+
+      {/* Not in the Students tab's bar: its table lists every student in the selection. */}
+      {!hideToggles && (
+        <div className="flex flex-col gap-2 lg:gap-1.5">
+          <Toggle
+            id={`${p}-online`}
+            label="Include online data"
+            checked={f.online}
+            onChange={(on) => {
+              // On: a full Offline + TR choice becomes all three modes. Off: Online leaves the mode choice.
+              if (on) set({ online: "1", modes: f.modes.length === 2 ? null : f.modes.join(",") });
+              else set({ online: null, modes: list(f.modes.filter((m) => m !== "Online"), ["Offline", "TR"]) });
+            }}
+          />
+          <Toggle id={`${p}-unev`} label="Include unevaluable attempts" checked={f.unevaluable} onChange={(on) => set({ unev: on ? "1" : null })} />
+          <Toggle
+            id={`${p}-active`}
+            label={`Active students only (assumed: any attempt in the last ${options.activeDays} days)`}
+            checked={f.active}
+            onChange={(on) => set({ active: on ? "1" : null })}
+          />
+        </div>
+      )}
+    </>
+  );
+}
+
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (

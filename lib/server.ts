@@ -33,6 +33,7 @@ import { overview, stages, stageTrend } from "./metrics/overview";
 import { applyFilters, type FilterQuery, type Row } from "./metrics/filters";
 import { failureReasons, reattemptViews } from "./metrics/reattempts";
 import { studentRows } from "./metrics/students";
+import type { Placement } from "./metrics/placements";
 import { placementViews, trViews } from "./metrics/outcomes";
 import { LEVEL_ORDER, UNDER_CONSIDERATION, VERDICT_ORDER, pipeline, tiers } from "./metrics/flow";
 import { COMPETENCIES, TR_COUNT } from "./metrics/config";
@@ -166,9 +167,9 @@ function failuresView(all: Row[], q: FilterQuery) {
   return { competencies: failureReasons(rows, filters.comps, filters.modes) };
 }
 
-function studentsView(all: Row[], q: FilterQuery) {
+function studentsView(all: Row[], q: FilterQuery, placements: Placement[]) {
   const { rows, isActive } = applyFilters(all, q);
-  return { students: studentRows(rows, isActive) };
+  return { students: studentRows(rows, isActive, placements) };
 }
 
 async function outcomesView(all: Row[], q: FilterQuery) {
@@ -202,7 +203,7 @@ async function dashboardView(tab: DashTab, q: FilterQuery) {
   if (tab === "splits" || tab === "yog" || tab === "competency") out.splits = splitsView(all, fq, "month");
   if (tab === "competency") out.failures = failuresView(all, fq);
   if (tab === "reattempts") out.reattempts = reattemptsView(all, fq);
-  if (tab === "students") out.students = studentsView(all, fq);
+  if (tab === "students") out.students = studentsView(all, fq, (await cachedPlacements()).rows);
   if (tab === "overview" || tab === "outcomes") out.outcomes = await outcomesView(all, fq);
   return out;
 }
@@ -312,7 +313,7 @@ export const api = new Elysia({ prefix: "/api" })
     async ({ query, status }) => {
       const run = await cachedLatestRun();
       if (!run) return status(404, { error: "No metrics run yet." });
-      return { runId: run.runId, ...studentsView(await cachedRows(run.runId), query) };
+      return { runId: run.runId, ...studentsView(await cachedRows(run.runId), query, (await cachedPlacements()).rows) };
     },
     { query: filterQuery }
   )
