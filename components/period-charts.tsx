@@ -314,6 +314,7 @@ function PeriodChart({
               <MultiSelect
                 label="Mode"
                 allLabel="All modes"
+                allowEmpty
                 selected={draft.modes}
                 options={modes.map((m) => ({ value: m, label: m }))}
                 onChange={(next) => setDraft((d) => ({ ...d, modes: next }))}
@@ -352,7 +353,7 @@ function PeriodChart({
                 </SelectContent>
               </Select>
             </div>
-            <Button disabled={!dirty || loading || draft.yogs.length === 0} onClick={apply} className="w-full sm:w-auto">
+            <Button disabled={!dirty || loading || draft.yogs.length === 0 || draft.modes.length === 0} onClick={apply} className="w-full sm:w-auto">
               {loading && <Spinner />}
               Apply
             </Button>

@@ -202,6 +202,7 @@ export type StudentRow = {
   trLevelCompetency: string | null;
   lastAttempt: string;
   active: boolean;
+  placement: "Placed" | "Not placed" | null;
 };
 
 export type Count = { label: string; count: number };

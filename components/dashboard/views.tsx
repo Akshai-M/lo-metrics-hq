@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { Activity, AlertTriangle, BadgeCheck, Briefcase, Database, ExternalLink, Timer, Users } from "lucide-react";
-import type { Dashboard } from "@/lib/api";
-import { COMPETENCIES } from "@/lib/shared";
+import type { Dashboard, StudentRow } from "@/lib/api";
+import { COMPETENCIES, type FilterQuery } from "@/lib/shared";
 import type { Tab } from "@/lib/tabs";
 import { ModeBenchmark, OverallModeCard, YogCohortSplits } from "@/components/mode-split";
 import { PeriodModeCharts } from "@/components/period-charts";
@@ -161,14 +161,29 @@ export function ReattemptsView({ d }: { d: Dashboard }) {
   );
 }
 
-export function StudentsView({ d }: { d: Dashboard }) {
+export function StudentsView({
+  d,
+  filters,
+  loadStudents,
+}: {
+  d: Dashboard;
+  filters: FilterQuery;
+  loadStudents: (f: FilterQuery) => Promise<StudentRow[]>;
+}) {
   const ov = d.overview;
   const stage = STAGE_NAME[ov.settings.clearanceStage];
   return (
     <>
       <Hero tab="students" runAt={d.latest.run.runAt} />
       <Card className="gap-0 rounded-lg py-0">
-        <StudentsTable students={d.students?.students ?? []} clearedLabel={stage.toLowerCase()} activeDays={ov.options.activeDays} />
+        <StudentsTable
+          students={d.students?.students ?? []}
+          clearedLabel={stage.toLowerCase()}
+          activeDays={ov.options.activeDays}
+          applied={filters}
+          options={ov.options}
+          loadStudents={loadStudents}
+        />
       </Card>
     </>
   );

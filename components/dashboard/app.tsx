@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { Dashboard } from "@/lib/api";
+import type { Dashboard, StudentRow } from "@/lib/api";
 import { bundleKey, fetchDashboard } from "@/lib/dashboard-client";
 import { COMPETENCIES, type FilterQuery } from "@/lib/shared";
 import { TABS, type Tab } from "@/lib/tabs";
@@ -82,6 +82,8 @@ export function DashboardApp({ initial, user }: { initial: Dashboard; user: stri
   );
 
   const prefetch = useCallback((t: Tab) => void load(t, filters).catch(() => {}), [load, filters]);
+  // Students for any filter set, without leaving the page (the download dialog's own filters). Cached like tabs.
+  const loadStudents = useCallback((f: FilterQuery) => load("students", f).then((d) => d.students?.students ?? []), [load]);
 
   // Restore the last tab / filters after a reload, then preload the other tabs in the background.
   useEffect(() => {
@@ -153,7 +155,7 @@ export function DashboardApp({ initial, user }: { initial: Dashboard; user: stri
             </>
           ) : (
             <div className={loading ? "pointer-events-none flex flex-col gap-6 opacity-60 transition-opacity" : "flex flex-col gap-6 transition-opacity"} aria-busy={loading}>
-              <View tab={tab} d={shown} onTab={(t) => void go(t, filters)} />
+              <View tab={tab} d={shown} onTab={(t) => void go(t, filters)} filters={filters} loadStudents={loadStudents} />
             </div>
           )}
         </div>
@@ -162,7 +164,19 @@ export function DashboardApp({ initial, user }: { initial: Dashboard; user: stri
   );
 }
 
-function View({ tab, d, onTab }: { tab: Tab; d: Dashboard; onTab: (t: Tab) => void }) {
+function View({
+  tab,
+  d,
+  onTab,
+  filters,
+  loadStudents,
+}: {
+  tab: Tab;
+  d: Dashboard;
+  onTab: (t: Tab) => void;
+  filters: FilterQuery;
+  loadStudents: (f: FilterQuery) => Promise<StudentRow[]>;
+}) {
   switch (tab) {
     case "splits":
       return <SplitsView d={d} />;
@@ -171,7 +185,7 @@ function View({ tab, d, onTab }: { tab: Tab; d: Dashboard; onTab: (t: Tab) => vo
     case "reattempts":
       return <ReattemptsView d={d} />;
     case "students":
-      return <StudentsView d={d} />;
+      return <StudentsView d={d} filters={filters} loadStudents={loadStudents} />;
     case "health":
       return <HealthView d={d} />;
     default:
